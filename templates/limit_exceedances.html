@@ -1,0 +1,131 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/limit_exceedances.css') }}"
+>
+
+<div class="limit-exceedances-page">
+
+    <div class="limit-exceedances-header">
+
+        <h1>Limietoverschrijdingen</h1>
+
+        <p>
+            Overzicht van batches met meetresultaten
+            buiten de ingestelde productlimieten.
+        </p>
+
+    </div>
+
+
+    {% if flags %}
+
+    <div class="limit-exceedances-summary">
+
+        <strong>{{ flags | length }}</strong>
+        openstaande limietoverschrijding(en)
+
+    </div>
+
+
+    <div class="limit-exceedances-table-wrapper">
+
+        <table class="limit-exceedances-table">
+
+            <thead>
+                <tr>
+                    <th>Batchnummer</th>
+                    <th>Product</th>
+                    <th>Test</th>
+                    <th>Resultaat</th>
+                    <th>Meetmoment</th>
+                    <th>Gemeten waarde</th>
+                    <th>Minimum</th>
+                    <th>Maximum</th>
+                    <th>Afwijking</th>
+                    <th>Datum</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for flag in flags %}
+
+                <tr>
+
+                    <td>
+                        <strong>
+                            {{ flag.batch_nr }}
+                        </strong>
+                    </td>
+
+                    <td>
+                        {{ flag.product_name }}
+                    </td>
+
+                    <td>
+                        {{ flag.test_label }}
+                    </td>
+
+                    <td>
+                        {{ flag.field_label }}
+                    </td>
+
+                    <td>
+                        {{ flag.stage_label }}
+                    </td>
+
+                    <td class="limit-measured-value">
+                        {{ flag.measured_value }}
+                    </td>
+
+                    <td>
+                        {{ flag.min_value
+                           if flag.min_value is not none
+                           else "—" }}
+                    </td>
+
+                    <td>
+                        {{ flag.max_value
+                           if flag.max_value is not none
+                           else "—" }}
+                    </td>
+
+                    <td>
+                        <span class="limit-status">
+                            {{ flag.deviation }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {{ flag.detected_at.strftime('%d-%m-%Y %H:%M') }}
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% else %}
+    <div class="limit-exceedances-empty">
+
+        <h3>Geen openstaande limietoverschrijdingen</h3>
+        <p>
+            Er zijn momenteel geen batches met een
+            geregistreerde limietoverschrijding.
+        </p>
+
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
