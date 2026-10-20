@@ -84,3 +84,7 @@ class LimitFlagService:
                 reference_id=flag_id,
                 link="/limits/exceedances"
             )
+
+    def get_open_flags(self):
+        return self.flags_repository.get_open_flags()
+    
