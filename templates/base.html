@@ -47,6 +47,7 @@
                         </a>
                     </div>
                 </div>
+                <a href="{{ url_for('limit_flags.exceedances') }}">Limietoverschrijdingen</a>
                 {% endif %}
                 {% if session.role in ["R&D", "QC", "admin", "MANAGEMENT"]%}
                 <a href="{{ url_for('overview.overview_page') }}">Resultaten</a>

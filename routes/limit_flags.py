@@ -11,18 +11,20 @@ from repositories.notifications_repository import NotificationsRepository
 from services.limit_flags_service import LimitFlagService
 from services.notifications_service import NotificationsService
 
-limit_flag_bp = Blueprint(
+limit_flags_bp = Blueprint(
     "limit_flags",
     __name__  
 )
 
 flag_repository = LimitFlagRepository()
+notification_repository = NotificationsRepository()
+
 limits_repository = LimitsRepository()
 
 notification_service = NotificationsService(NotificationsRepository())
-flag_service = LimitFlagService(flag_repository)
+flag_service = LimitFlagService(flag_repository, notification_service)
 
-@limit_flag_bp.route("/limits/exceedances")
+@limit_flags_bp.route("/limits/exceedances")
 @login_required
 def exceedances():
     rows = flag_service.get_open_flags()

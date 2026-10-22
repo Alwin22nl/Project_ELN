@@ -67,7 +67,7 @@ CREATE TABLE limit_flags (
     test_stage VARCHAR(30) NOT NULL
         DEFAULT 'initial',
 
-    meaured_value NUMERIC NOT NULL,
+    measured_value NUMERIC NOT NULL,
     min_value NUMERIC,
     max_value NUMERIC,
 

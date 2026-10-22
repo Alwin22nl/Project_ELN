@@ -86,5 +86,5 @@ class LimitFlagService:
             )
 
     def get_open_flags(self):
-        return self.flags_repository.get_open_flags()
+        return self.flag_repository.get_open_flags()
     
