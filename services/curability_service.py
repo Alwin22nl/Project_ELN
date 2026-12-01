@@ -8,19 +8,18 @@ class CurabilityService:
 
     def submit_prep_results(self, form, operator_id):
         try:
-            product_id = int(form["product_id"])
             prepared_date = datetime.strptime(
                 form["prepared_date"],
                 "%Y-%m-%dT%H:%M"
             )
         except (KeyError, TypeError, ValueError):
-            raise ValueError("Selecteer een product en een geldige datum en tijd.")
+            raise ValueError("Voer een geldige datum en tijd in.")
 
         selected_batches = form.getlist("batch[]")
         if not selected_batches:
             raise ValueError("Selecteer minimaal één batch.")
 
-        eligible_samples = self.repository.get_samples_for_prep(product_id)
+        eligible_samples = self.repository.get_samples_for_prep()
         eligible_by_token = {}
         for sample in eligible_samples:
             if sample["afterstorage_id"] is None:
@@ -35,7 +34,7 @@ class CurabilityService:
         if any(token not in eligible_by_token for token in selected_batches):
             raise ValueError(
                 "Een of meer geselecteerde batches zijn niet meer beschikbaar. "
-                "Ververs de pagina en probeer het opnieuw."
+                "Verwijder deze uit de selectie en probeer het opnieuw."
             )
 
         remark = form.get("remark", "")
@@ -138,7 +137,8 @@ class CurabilityService:
             {
                 "sample_id": sample["sample_id"],
                 "afterstorage_id": sample["afterstorage_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]

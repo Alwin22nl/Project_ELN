@@ -30,13 +30,11 @@ Zettex ELN
 
             <!-- PRODUCT -->
             <label for="product_select">
-                Selecteer Product
+                Filter op product
             </label>
 
             <select
-                name="product_id"
                 id="product_select"
-                required
             >
                 <option value="">
                     Selecteer Product...
@@ -60,6 +58,13 @@ Zettex ELN
                 </div>
             </fieldset>
 
+            <section class="curability-selection">
+                <h3>Geselecteerde batches</h3>
+                <div id="selected_batches">
+                    Geen geselecteerde batches.
+                </div>
+                <div id="selected_batch_inputs"></div>
+            </section>
 
             <br><br>
 
@@ -246,10 +251,145 @@ Zettex ELN
 const productSelect = document.getElementById("product_select");
 const sampleFieldset = document.getElementById("sample_fieldset");
 const sampleList = document.getElementById("sample_list");
+const selectedBatchList = document.getElementById("selected_batches");
+const selectedBatchInputs = document.getElementById("selected_batch_inputs");
+const selectionStorageKey = "curability-prep-{{ session.get('user_id')|tojson }}";
+const currentCheckboxes = new Map();
+let latestRequest = 0;
+
+function loadSelectedBatches() {
+    const stored = sessionStorage.getItem(selectionStorageKey);
+    if (!stored) {
+        return new Map();
+    }
+
+    try {
+        const batches = JSON.parse(stored);
+        if (!Array.isArray(batches) || batches.some(batch =>
+            !batch ||
+            typeof batch.token !== "string" ||
+            typeof batch.display_name !== "string" ||
+            typeof batch.product_name !== "string"
+        )) {
+            throw new Error("Stored curability batch selection has an invalid format.");
+        }
+        return new Map(batches.map(batch => [batch.token, batch]));
+    } catch (error) {
+        console.error("Could not restore selected curability batches:", error);
+        sessionStorage.removeItem(selectionStorageKey);
+        return new Map();
+    }
+}
+
+const selectedBatches = loadSelectedBatches();
+
+function saveSelectedBatches() {
+    if (selectedBatches.size === 0) {
+        sessionStorage.removeItem(selectionStorageKey);
+        return;
+    }
+
+    sessionStorage.setItem(
+        selectionStorageKey,
+        JSON.stringify(Array.from(selectedBatches.values()))
+    );
+}
+
+function renderSelectedBatches() {
+    selectedBatchList.replaceChildren();
+    selectedBatchInputs.replaceChildren();
+
+    if (selectedBatches.size === 0) {
+        selectedBatchList.textContent = "Geen geselecteerde batches.";
+        return;
+    }
+
+    selectedBatches.forEach(batch => {
+        const item = document.createElement("div");
+        item.className = "curability-selection-item";
+
+        const description = document.createElement("span");
+        description.textContent = batch.display_name + " — " + batch.product_name;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.textContent = "Verwijder";
+        removeButton.addEventListener("click", function () {
+            selectedBatches.delete(batch.token);
+            saveSelectedBatches();
+            renderSelectedBatches();
+            if (currentCheckboxes.has(batch.token)) {
+                currentCheckboxes.get(batch.token).checked = false;
+            }
+        });
+
+        item.append(description, removeButton);
+        selectedBatchList.appendChild(item);
+
+        const hiddenInput = document.createElement("input");
+        hiddenInput.type = "hidden";
+        hiddenInput.name = "batch[]";
+        hiddenInput.value = batch.token;
+        selectedBatchInputs.appendChild(hiddenInput);
+    });
+}
+
+function renderAvailableBatches(samples) {
+    sampleList.replaceChildren();
+    currentCheckboxes.clear();
+
+    if (samples.length === 0) {
+        sampleList.textContent = "Geen beschikbare batches.";
+        return;
+    }
+
+    samples.forEach(sample => {
+        const token = sample.afterstorage_id
+            ? "afterstorage:" + sample.afterstorage_id
+            : "sample:" + sample.sample_id;
+        const batch = {
+            token: token,
+            display_name: sample.display_name,
+            product_name: sample.product_name
+        };
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        label.className = "checkbox-label";
+        checkbox.type = "checkbox";
+        checkbox.value = token;
+        checkbox.checked = selectedBatches.has(token);
+        currentCheckboxes.set(token, checkbox);
+
+        if (checkbox.checked) {
+            selectedBatches.set(token, batch);
+        }
+
+        checkbox.addEventListener("change", function () {
+            if (checkbox.checked) {
+                selectedBatches.set(token, batch);
+            } else {
+                selectedBatches.delete(token);
+            }
+            saveSelectedBatches();
+            renderSelectedBatches();
+        });
+
+        label.append(checkbox, " " + sample.display_name);
+        sampleList.appendChild(label);
+    });
+
+    saveSelectedBatches();
+}
+
+renderSelectedBatches();
 
 productSelect.addEventListener("change", function () {
     const productId = this.value;
-    sampleList.textContent = productId ? "Batches laden..." : "Selecteer eerst een product...";
+    const requestId = ++latestRequest;
+    currentCheckboxes.clear();
+    sampleList.textContent = productId
+        ? "Batches laden..."
+        : "Selecteer eerst een product...";
     sampleFieldset.disabled = !productId;
 
     if (!productId) {
@@ -264,32 +404,38 @@ productSelect.addEventListener("change", function () {
             return response.json();
         })
         .then(data => {
-            sampleList.replaceChildren();
-
-            if (data.samples.length === 0) {
-                sampleList.textContent = "Geen beschikbare batches.";
+            if (requestId !== latestRequest) {
                 return;
             }
-
-            data.samples.forEach(sample => {
-                const label = document.createElement("label");
-                const checkbox = document.createElement("input");
-                label.className = "checkbox-label";
-                checkbox.type = "checkbox";
-                checkbox.name = "batch[]";
-                checkbox.value = sample.afterstorage_id
-                    ? "afterstorage:" + sample.afterstorage_id
-                    : "sample:" + sample.sample_id;
-                label.append(checkbox, " " + sample.display_name);
-                sampleList.appendChild(label);
-            });
-
+            renderAvailableBatches(data.samples);
             sampleFieldset.disabled = false;
         })
         .catch(error => {
+            if (requestId !== latestRequest) {
+                return;
+            }
             console.error("Error loading Curability preparation samples:", error);
             sampleList.textContent = "Fout bij laden van batches. Probeer het opnieuw.";
         });
+});
+
+document.addEventListener("DOMContentLoaded", function () {
+    const registrationSucceeded = Array.from(
+        document.querySelectorAll(".flash-message.success")
+    ).some(message =>
+        message.textContent.includes("batches met succes geregistreerd")
+    );
+
+    if (!registrationSucceeded) {
+        return;
+    }
+
+    selectedBatches.clear();
+    sessionStorage.removeItem(selectionStorageKey);
+    renderSelectedBatches();
+    currentCheckboxes.forEach(checkbox => {
+        checkbox.checked = false;
+    });
 });
 </script>
 
