@@ -274,6 +274,7 @@ productSelect.addEventListener("change", function () {
             data.samples.forEach(sample => {
                 const label = document.createElement("label");
                 const checkbox = document.createElement("input");
+                label.className = "checkbox-label";
                 checkbox.type = "checkbox";
                 checkbox.name = "batch[]";
                 checkbox.value = sample.afterstorage_id
@@ -281,7 +282,6 @@ productSelect.addEventListener("change", function () {
                     : "sample:" + sample.sample_id;
                 label.append(checkbox, " " + sample.display_name);
                 sampleList.appendChild(label);
-                sampleList.appendChild(document.createElement("br"));
             });
 
             sampleFieldset.disabled = false;
