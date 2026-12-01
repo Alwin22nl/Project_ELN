@@ -34,12 +34,15 @@ def curability():
 def curability_prep():
     if request.method == "POST":
         try:
-            service.submit_prep_result(
+            batch_count = service.submit_prep_results(
                 request.form,
                 operator_id=session["user_id"]
             )
 
-            flash("Batch met succes geregistreed!", "success")
+            flash(
+                "{} batches met succes geregistreerd!".format(batch_count),
+                "success"
+            )
 
         except ValueError as e:
             flash(str(e), "error")
