@@ -3,32 +3,65 @@ from database import get_connection, get_dict_cursor
 from psycopg2.errors import UniqueViolation
 
 class CurabilityRepository:
-    def add_curability_prep(self, result: CurabilityPrep):
+    def add_curability_preps(self, results: list[CurabilityPrep]):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
-            cursor.execute(
-                """
-                INSERT INTO curability_preparation
-                (
-                    sample_id,
-                    operator_id,
-                    afterstorage_id,
-                    remark
+            for result in results:
+                if result.afterstorage_id is None:
+                    cursor.execute(
+                        """
+                        SELECT 1
+                        FROM curability_preparation
+                        WHERE sample_id = %s
+                        AND afterstorage_id IS NULL
+                        LIMIT 1
+                        """,
+                        (result.sample_id,)
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        SELECT 1
+                        FROM curability_preparation
+                        WHERE sample_id = %s
+                        AND afterstorage_id = %s
+                        LIMIT 1
+                        """,
+                        (result.sample_id, result.afterstorage_id)
+                    )
+
+                if cursor.fetchone() is not None:
+                    raise ValueError("Een of meer batches zijn al ingezet.")
+
+                cursor.execute(
+                    """
+                    INSERT INTO curability_preparation
+                    (
+                        sample_id,
+                        operator_id,
+                        afterstorage_id,
+                        remark,
+                        prepared_date
+                    )
+                    VALUES
+                    (%s,%s,%s,%s,%s)
+                    """,
+                    (
+                        result.sample_id,
+                        result.operator_id,
+                        result.afterstorage_id,
+                        result.remark,
+                        result.prepared_date,
+                    )
                 )
-                VALUES
-                (%s,%s,%s,%s)
-                """,
-                (
-                    result.sample_id,
-                    result.operator_id,
-                    result.afterstorage_id,
-                    result.remark,
-                )
-            )
 
             connection.commit()
+
+        except ValueError:
+            connection.rollback()
+            raise
 
         except Exception:
             connection.rollback()

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Optional
 
 @dataclass
@@ -7,6 +8,7 @@ class CurabilityPrep:
     operator_id: int
     afterstorage_id: Optional[str]
     remark: str
+    prepared_date: datetime
 
 @dataclass
 class CurabilityTest: 

@@ -24,7 +24,7 @@ Zettex ELN
     <!-- LEFT PANEL -->
     <div class="left-panel">
 
-        <h2>Nieuwe Batch inzetten</h2>
+        <h2>Nieuwe batches inzetten</h2>
 
         <form method="POST">
 
@@ -34,6 +34,7 @@ Zettex ELN
             </label>
 
             <select
+                name="product_id"
                 id="product_select"
                 required
             >
@@ -52,36 +53,32 @@ Zettex ELN
             <br><br>
 
 
-            <!-- SAMPLE -->
-            <label for="sample_select">
-                Selecteer Batch
-            </label>
-
-            <select
-                name="sample_id"
-                id="sample_select"
-                required
-            >
-                <option value="">
+            <fieldset id="sample_fieldset" disabled>
+                <legend>Selecteer één of meer batches</legend>
+                <div id="sample_list">
                     Selecteer eerst een product...
-                </option>
-            </select>
-
-
-            <!-- AFTERSTORAGE -->
-            <input
-                type="hidden"
-                name="afterstorage_id"
-                id="afterstorage_id"
-            >
+                </div>
+            </fieldset>
 
 
             <br><br>
 
+            <label for="prepared_date">
+                Datum en tijd van voorbereiding
+            </label>
+            <input
+                type="datetime-local"
+                name="prepared_date"
+                id="prepared_date"
+                value="{{ now.strftime('%Y-%m-%dT%H:%M') }}"
+                required
+            >
+
+            <br><br>
 
             <!-- REMARK -->
             <label for="remark">
-                Opmerking
+                Gedeelde opmerking (optioneel)
             </label>
 
             <textarea
@@ -95,7 +92,7 @@ Zettex ELN
 
 
             <button type="submit">
-                Registreer Batch
+                Registreer geselecteerde batches
             </button>
 
         </form>
@@ -138,7 +135,7 @@ Zettex ELN
 
 
                         <td>
-                            {{ sample.prepared_date.strftime('%d-%m-%Y') }}
+                            {{ sample.prepared_date.strftime('%d-%m-%Y %H:%M') }}
                         </td>
 
 
@@ -246,165 +243,54 @@ Zettex ELN
 
 
 <script>
+const productSelect = document.getElementById("product_select");
+const sampleFieldset = document.getElementById("sample_fieldset");
+const sampleList = document.getElementById("sample_list");
 
-const productSelect =
-    document.getElementById("product_select");
-
-const sampleSelect =
-    document.getElementById("sample_select");
-
-const afterstorageInput =
-    document.getElementById("afterstorage_id");
-
-
-
-/*
- * PRODUCT CHANGED
- *
- * Load all Curability samples that are
- * eligible for preparation.
- */
 productSelect.addEventListener("change", function () {
-
     const productId = this.value;
+    sampleList.textContent = productId ? "Batches laden..." : "Selecteer eerst een product...";
+    sampleFieldset.disabled = !productId;
 
-
-    /*
-     * Reset old values.
-     */
-    sampleSelect.innerHTML =
-        '<option value="">Selecteer Batch...</option>';
-
-    afterstorageInput.value = "";
-
-
-    /*
-     * No product selected.
-     */
     if (!productId) {
-
-        sampleSelect.innerHTML =
-            '<option value="">Selecteer eerst een product...</option>';
-
         return;
     }
 
+    fetch("/test/get_curability_prep_samples/" + productId)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error("HTTP error " + response.status);
+            }
+            return response.json();
+        })
+        .then(data => {
+            sampleList.replaceChildren();
 
-    /*
-     * Show loading state.
-     */
-    sampleSelect.innerHTML =
-        '<option value="">Batches laden...</option>';
+            if (data.samples.length === 0) {
+                sampleList.textContent = "Geen beschikbare batches.";
+                return;
+            }
 
+            data.samples.forEach(sample => {
+                const label = document.createElement("label");
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.name = "batch[]";
+                checkbox.value = sample.afterstorage_id
+                    ? "afterstorage:" + sample.afterstorage_id
+                    : "sample:" + sample.sample_id;
+                label.append(checkbox, " " + sample.display_name);
+                sampleList.appendChild(label);
+                sampleList.appendChild(document.createElement("br"));
+            });
 
-    /*
-     * Get available Curability preparation samples.
-     */
-    fetch(
-        "/test/get_curability_prep_samples/" + productId
-    )
-
-    .then(response => {
-
-        if (!response.ok) {
-
-            throw new Error(
-                "HTTP error " + response.status
-            );
-
-        }
-
-        return response.json();
-
-    })
-
-    .then(data => {
-
-        sampleSelect.innerHTML =
-            '<option value="">Selecteer Batch...</option>';
-
-
-        /*
-         * No eligible samples.
-         */
-        if (data.samples.length === 0) {
-
-            sampleSelect.innerHTML =
-                '<option value="">Geen beschikbare batches</option>';
-
-            return;
-
-        }
-
-
-        /*
-         * Add samples to dropdown.
-         */
-        data.samples.forEach(function (sample) {
-
-            const option =
-                document.createElement("option");
-
-
-            option.value =
-                sample.sample_id;
-
-
-            option.textContent =
-                sample.display_name;
-
-
-            /*
-             * Store afterstorage ID inside the option.
-             *
-             * If there is no afterstorage_id,
-             * use an empty string.
-             */
-            option.dataset.afterstorage =
-                sample.afterstorage_id || "";
-
-
-            sampleSelect.appendChild(option);
-
+            sampleFieldset.disabled = false;
+        })
+        .catch(error => {
+            console.error("Error loading Curability preparation samples:", error);
+            sampleList.textContent = "Fout bij laden van batches. Probeer het opnieuw.";
         });
-
-    })
-
-    .catch(error => {
-
-        console.error(
-            "Error loading Curability preparation samples:",
-            error
-        );
-
-
-        sampleSelect.innerHTML =
-            '<option value="">Fout bij laden batches</option>';
-
-    });
-
 });
-
-
-
-/*
- * SAMPLE CHANGED
- *
- * Copy its afterstorage_id into the hidden
- * form field so Flask receives it when
- * the preparation form is submitted.
- */
-sampleSelect.addEventListener("change", function () {
-
-    const selectedOption =
-        this.options[this.selectedIndex];
-
-
-    afterstorageInput.value =
-        selectedOption.dataset.afterstorage || "";
-
-});
-
 </script>
 
 

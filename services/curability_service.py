@@ -1,29 +1,60 @@
+from datetime import datetime
+
 from models.curability import CurabilityPrep, CurabilityTest
 
 class CurabilityService:
     def __init__(self, repository):
         self.repository = repository
 
-    def submit_prep_result(self, form, operator_id):
-        sample_id = int(form["sample_id"])
-        afterstorage_id = form.get("afterstorage_id")
+    def submit_prep_results(self, form, operator_id):
+        try:
+            product_id = int(form["product_id"])
+            prepared_date = datetime.strptime(
+                form["prepared_date"],
+                "%Y-%m-%dT%H:%M"
+            )
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Selecteer een product en een geldige datum en tijd.")
 
-        if afterstorage_id:
-            afterstorage_id = int(afterstorage_id)
+        selected_batches = form.getlist("batch[]")
+        if not selected_batches:
+            raise ValueError("Selecteer minimaal één batch.")
 
-        else:
-            afterstorage_id = None
+        eligible_samples = self.repository.get_samples_for_prep(product_id)
+        eligible_by_token = {}
+        for sample in eligible_samples:
+            if sample["afterstorage_id"] is None:
+                token = "sample:{}".format(sample["sample_id"])
+            else:
+                token = "afterstorage:{}".format(sample["afterstorage_id"])
+            eligible_by_token[token] = sample
 
-        if self.repository.curability_prep_exists(sample_id, afterstorage_id):
-            raise ValueError("Deze batch is al ingezet!")
+        if len(set(selected_batches)) != len(selected_batches):
+            raise ValueError("Dezelfde batch is meerdere keren geselecteerd!")
 
-        result = CurabilityPrep(
-            sample_id=sample_id,
-            operator_id=operator_id,
-            afterstorage_id=afterstorage_id,
-            remark=form["remark"],
-        )
-        self.repository.add_curability_prep(result)
+        if any(token not in eligible_by_token for token in selected_batches):
+            raise ValueError(
+                "Een of meer geselecteerde batches zijn niet meer beschikbaar. "
+                "Ververs de pagina en probeer het opnieuw."
+            )
+
+        remark = form.get("remark", "")
+        results = [
+            CurabilityPrep(
+                sample_id=str(eligible_by_token[token]["sample_id"]),
+                operator_id=operator_id,
+                afterstorage_id=(
+                    str(eligible_by_token[token]["afterstorage_id"])
+                    if eligible_by_token[token]["afterstorage_id"] is not None
+                    else None
+                ),
+                remark=remark,
+                prepared_date=prepared_date,
+            )
+            for token in selected_batches
+        ]
+        self.repository.add_curability_preps(results)
+        return len(results)
 
     def curability_remove_24h(self, curability_preparation_id):
         self.repository.curability_remove_24h(
