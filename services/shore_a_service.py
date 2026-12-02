@@ -1,4 +1,5 @@
 from models.shore_a import ShoreAPrepResult, ShoreATestResult
+from services.limit_processing_service import get_limit_processing_service
 
 class ShoreAService:
     def __init__(self, repository):
@@ -22,6 +23,11 @@ class ShoreAService:
         )
         shore_a_avg = result.calculate_avg_shore_a()
         self.repository.submit_test_result(result, shore_a_avg)
+        get_limit_processing_service().process_test(
+            sample_id=sample_id,
+            test_key="shore_a",
+            results={"shore_a_avg": shore_a_avg}
+        )
 
     def submit_prep_result(self, form, operator_id):
         sample_id = int(form["sample_id"])

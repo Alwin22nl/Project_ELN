@@ -12,8 +12,8 @@ class LimitFlagService:
     ):
         changes = []
 
-        for field_name, evaluation in evaluations.itmes():
-            status = evaluations["status"]
+        for field_name, evaluation in evaluations.items():
+            status = evaluation["status"]
 
             if evaluation["field_name"] != field_name:
                 raise ValueError(
@@ -58,7 +58,7 @@ class LimitFlagService:
                     changes.append({
                         "field": field_name,
                         "action": "resolved",
-                        "flag_id": flag_id
+                        "flag_id": resolved_id
                     })
 
             elif status in ("not_evaluated", "no_limit"):
@@ -72,7 +72,7 @@ class LimitFlagService:
         return changes
 
     def create_flag_notifications(self, flag_id):
-        users = self.notification_service.get_limit_notifications_recipients()
+        users = self.notification_service.get_limit_notification_recipients()
 
         for user in users:
             self.notification_service.create_notification(

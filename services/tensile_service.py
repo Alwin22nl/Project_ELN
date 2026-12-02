@@ -1,4 +1,5 @@
 from models.tensile import TensilePrep, TensileMeasure, TensileTest
+from services.limit_processing_service import get_limit_processing_service
 
 class TensileService:
     def __init__(self, repository):
@@ -88,6 +89,19 @@ class TensileService:
             sample_id,
             operator_id,
             results
+        )
+        get_limit_processing_service().process_tensile(
+            sample_id=int(sample_id),
+            specimens=[
+                {
+                    "remark": result.remark,
+                    "t_50": result.t_50,
+                    "t_100": result.t_100,
+                    "t_max": result.t_max,
+                    "e_max": result.e_max
+                }
+                for result in results
+            ]
         )
 
     def get_prep_overview(self):

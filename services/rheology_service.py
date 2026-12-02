@@ -1,4 +1,5 @@
 from models.rheology import RheologyResult
+from services.limit_processing_service import get_limit_processing_service
 
 class RheologyService:
     def __init__(self, repository):
@@ -29,6 +30,22 @@ class RheologyService:
         )
 
         self.repository.add_result(result)
+        get_limit_processing_service().process_test(
+            sample_id=sample_id,
+            test_key="rheology",
+            results={
+                "yield_stress": result.yield_stress,
+                "vis_at_1": result.vis_at_1,
+                "vis_at_5": result.vis_at_5,
+                "vis_at_10": result.vis_at_10
+            },
+            test_stage=(
+                "after_storage"
+                if afterstorage_id is not None
+                else "initial"
+            )
+        )
+
     def get_overview(self):
         products = self.repository.get_required_products()
         results = self.repository.get_latest_results()

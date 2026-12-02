@@ -1,4 +1,5 @@
 from models.epdm_adhesion import EpdmAdhesionPrep, EpdmAdhesionTest
+from services.limit_processing_service import get_limit_processing_service
 
 class EpdmService:
     def __init__(self, repository):
@@ -44,6 +45,18 @@ class EpdmService:
             pc=form["pc"],            
         )
         self.repository.submit_test_results(result)
+        get_limit_processing_service().process_test(
+            sample_id=sample_id,
+            test_key="epdm_adhesion",
+            results={
+                field_name: getattr(result, field_name)
+                for field_name in (
+                    "europees", "trc", "carlisle", "rubber", "copper",
+                    "wood", "aluminium", "aluminium_anod", "lead", "rvs",
+                    "concrete", "glass", "pvc", "pmma", "pc"
+                )
+            }
+        )
 
     def get_prep_overview(self):
         products = self.repository.get_required_products()

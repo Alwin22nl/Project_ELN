@@ -3,6 +3,28 @@ from psycopg2.extras import RealDictCursor
 from database import get_dict_cursor, get_connection
 
 class LimitsRepository:
+    def get_product_id_for_sample(self, sample_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                SELECT product_id
+                FROM samples
+                WHERE sample_id = %s
+                """,
+                (sample_id,)
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise ValueError("De geselecteerde batch bestaat niet.")
+            return row["product_id"]
+
+        finally:
+            cursor.close()
+            connection.close()
+
     @staticmethod
     def _validate_values(min_value, max_value):
         try:
@@ -255,7 +277,7 @@ class LimitsRepository:
                     field_name,
                     test_stage
                 """,
-                (limit_id)
+                (limit_id,)
             )
 
             old_limit = cursor.fetchone()

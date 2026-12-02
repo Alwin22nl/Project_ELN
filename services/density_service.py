@@ -1,4 +1,5 @@
 from models.density import DensityResult
+from services.limit_processing_service import get_limit_processing_service
 
 class DensityService:
     def __init__(self, repository):
@@ -20,6 +21,11 @@ class DensityService:
         )
         density_product = result.calculate_density()
         self.repository.add_result(result, density_product)
+        get_limit_processing_service().process_test(
+            sample_id=sample_id,
+            test_key="density",
+            results={"density_product": density_product}
+        )
 
     def get_overview(self):
         products = self.repository.get_required_products()

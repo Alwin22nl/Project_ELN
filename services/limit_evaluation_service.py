@@ -105,6 +105,19 @@ class LimitEvaluationService:
 
         return evaluations
 
+    def evaluate_tensile(self, product_id, specimens):
+        averages = self.calculate_tensile_averages(specimens)
+        return {
+            field_name: self.evaluate_result(
+                product_id=product_id,
+                test_key="tensile",
+                field_name=field_name,
+                value=value,
+                test_stage="initial"
+            )
+            for field_name, value in averages.items()
+        }
+
     def calculate_tensile_averages(
             self,
             specimens

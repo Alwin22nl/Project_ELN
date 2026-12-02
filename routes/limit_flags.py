@@ -64,7 +64,7 @@ def exceedances():
 
             "product_name": product_names.get(
                 row["product_id"],
-                f"Product {row["product_id"]}"
+                "Product {}".format(row["product_id"])
             ),
 
             "test_label": test_label,

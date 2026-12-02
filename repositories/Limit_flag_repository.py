@@ -193,6 +193,7 @@ class LimitFlagRepository:
                     l.product_id,
                     lf.test_key,
                     lf.field_name,
+                    lf.test_stage,
                     lf.measured_value,
                     lf.min_value,
                     lf.max_value,
