@@ -32,7 +32,7 @@ class LimitFlagService:
                 flag_id = result["flag_id"]
 
                 if result["created"]:
-                    self.create_flag_notifications(flag_id)
+                    self.create_batch_notifications(sample_id)
 
                 changes.append({
                     "field": field_name,
@@ -44,24 +44,7 @@ class LimitFlagService:
                     "flag_id": flag_id
                 })
 
-            elif status == "within":
-                resolved_id = self.flag_repository.resolve_flag(
-                    sample_id=sample_id,
-                    test_key=test_key,
-                    field_name=field_name,
-                    test_stage=test_stage
-                )
-
-                if resolved_id is not None:
-                    self.notification_service.close_limit_flag_notifications(resolved_id)
-
-                    changes.append({
-                        "field": field_name,
-                        "action": "resolved",
-                        "flag_id": resolved_id
-                    })
-
-            elif status in ("not_evaluated", "no_limit"):
+            elif status in ("within", "not_evaluated", "no_limit"):
                 continue
 
             else:
@@ -71,20 +54,17 @@ class LimitFlagService:
 
         return changes
 
-    def create_flag_notifications(self, flag_id):
+    def create_batch_notifications(self, sample_id):
+        batch_nr = self.flag_repository.get_batch_number(sample_id)
         users = self.notification_service.get_limit_notification_recipients()
 
         for user in users:
-            self.notification_service.create_notification(
+            self.notification_service.upsert_limit_batch_notification(
                 user_id=user["user_id"],
-                notification_type="limit_exceeded",
-                title="Limietoverschrijding",
-                message="1 of meerdere batches hebben een meetresultaat buiten de gestelde limieten",
-                reference_type="limit_flag",
-                reference_id=flag_id,
-                link="/limits/exceedances"
+                sample_id=sample_id,
+                batch_nr=batch_nr
             )
 
-    def get_open_flags(self):
-        return self.flag_repository.get_open_flags()
+    def get_breaches(self):
+        return self.flag_repository.get_breaches()
     

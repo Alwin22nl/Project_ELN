@@ -320,8 +320,7 @@ NOTIFICATION_CONFIG = {
     "limit_exceeded": {
         "title": "Limietoverschrijdingen",
         "message": (
-            "1 of meerdere batches hebben "
-            "meetresultaten die buiten de gestelde limieten vallen"
+            "Een batch heeft meetresultaten buiten de ingestelde limieten."
         ),
         "link": "/limits/exceedances"
     }

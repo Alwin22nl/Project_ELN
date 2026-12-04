@@ -47,9 +47,9 @@
                         </a>
                     </div>
                 </div>
-                <a href="{{ url_for('limit_flags.exceedances') }}">Limietoverschrijdingen</a>
                 {% endif %}
                 {% if session.role in ["R&D", "QC", "admin", "MANAGEMENT"]%}
+                <a href="{{ url_for('limit_flags.exceedances') }}">Limietoverschrijdingen</a>
                 <a href="{{ url_for('overview.overview_page') }}">Resultaten</a>
                 {% endif%}
                 {% if session.role in ["R&D", "QC", "admin", "SALES", "MANAGEMENT"]%}
@@ -401,30 +401,67 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            data.notifications.forEach(
-                notification => {
+            data.notifications.forEach(notification => {
+                const item = document.createElement("div");
+                item.className = "notification-item";
 
-                    const item =
-                        document.createElement("a");
-
-                    item.className =
-                        "notification-item";
-
-                    item.href =
-                        notification.link || "#";
-
-                    item.innerHTML = `
-                        <div class="notification-title">
-                            ${notification.title}
-                        </div>
-
-                        <div class="notification-message">
-                            ${notification.message || ""}
-                        </div>
-                    `;
-                    list.appendChild(item);
+                const content = document.createElement(
+                    notification.link ? "a" : "div"
+                );
+                content.className = "notification-content";
+                if (notification.link) {
+                    content.href = notification.link;
                 }
-            );
+
+                const title = document.createElement("div");
+                title.className = "notification-title";
+                title.textContent = notification.title;
+
+                const message = document.createElement("div");
+                message.className = "notification-message";
+                message.textContent = notification.message || "";
+
+                content.append(title, message);
+                item.appendChild(content);
+
+                if (notification.dismissible && notification.dismiss_url) {
+                    const dismissButton = document.createElement("button");
+                    dismissButton.type = "button";
+                    dismissButton.className = "notification-dismiss";
+                    dismissButton.textContent = "Verwijder";
+                    dismissButton.addEventListener("click", async function () {
+                        try {
+                            const dismissResponse = await fetch(
+                                notification.dismiss_url,
+                                { method: "POST" }
+                            );
+                            if (!dismissResponse.ok) {
+                                throw new Error(
+                                    "HTTP error " + dismissResponse.status
+                                );
+                            }
+                            item.remove();
+                            if (!list.querySelector(".notification-item")) {
+                                list.innerHTML = `
+                                    <div class="notification-empty">
+                                        Geen meldingen
+                                    </div>
+                                `;
+                            }
+                            refreshNotifications();
+                        } catch (error) {
+                            console.error(
+                                "Limietmelding kon niet worden verwijderd:",
+                                error
+                            );
+                            alert("De melding kon niet worden verwijderd. Probeer het opnieuw.");
+                        }
+                    });
+                    item.appendChild(dismissButton);
+                }
+
+                list.appendChild(item);
+            });
         } catch (error) {
 
             console.error(

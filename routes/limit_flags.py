@@ -17,7 +17,6 @@ limit_flags_bp = Blueprint(
 )
 
 flag_repository = LimitFlagRepository()
-notification_repository = NotificationsRepository()
 
 limits_repository = LimitsRepository()
 
@@ -27,7 +26,7 @@ flag_service = LimitFlagService(flag_repository, notification_service)
 @limit_flags_bp.route("/limits/exceedances")
 @login_required
 def exceedances():
-    rows = flag_service.get_open_flags()
+    rows = flag_service.get_breaches()
     products = limits_repository.get_products_for_limits()
 
     product_names = {
@@ -35,7 +34,7 @@ def exceedances():
         for product in products
     }
 
-    flags = []
+    breaches_by_sample = {}
 
     for row in rows:
         test_key = row["test_key"]
@@ -59,27 +58,36 @@ def exceedances():
         else:
             deviation = "Controleren"
 
-        flags.append({
-            **dict(row),
+        sample_id = row["sample_id"]
+        if sample_id not in breaches_by_sample:
+            breaches_by_sample[sample_id] = {
+                "sample_id": sample_id,
+                "batch_nr": row["batch_nr"],
+                "product_name": product_names.get(
+                    row["product_id"],
+                    "Product {}".format(row["product_id"])
+                ),
+                "breaches": []
+            }
 
-            "product_name": product_names.get(
-                row["product_id"],
-                "Product {}".format(row["product_id"])
-            ),
-
+        breaches_by_sample[sample_id]["breaches"].append({
             "test_label": test_label,
             "field_label": field_label,
-
             "stage_label": (
                 "After Storage"
                 if row["test_stage"] == "after_storage"
                 else "Normaal"
             ),
-
+            "measured_value": row["measured_value"],
+            "min_value": row["min_value"],
+            "max_value": row["max_value"],
+            "detected_at": row["detected_at"],
             "deviation": deviation
         })
 
+    batch_breaches = list(breaches_by_sample.values())
+
     return render_template(
         "limit_exceedances.html",
-        flags=flags
+        batch_breaches=batch_breaches
     )

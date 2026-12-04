@@ -1,5 +1,6 @@
 import unittest
 from contextlib import ExitStack
+from datetime import datetime
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
@@ -27,9 +28,8 @@ class FlagRepositoryStub:
         self.open_calls.append(kwargs)
         return {"flag_id": 41, "created": True}
 
-    def resolve_flag(self, **kwargs):
-        self.resolve_calls.append(kwargs)
-        return 41
+    def get_batch_number(self, sample_id):
+        return "B-{}".format(sample_id)
 
 
 class NotificationServiceStub:
@@ -43,8 +43,8 @@ class NotificationServiceStub:
     def create_notification(self, **kwargs):
         self.created.append(kwargs)
 
-    def close_limit_flag_notifications(self, flag_id):
-        self.closed.append(flag_id)
+    def upsert_limit_batch_notification(self, **kwargs):
+        self.created.append(kwargs)
 
 
 class MultiValueForm(dict):
@@ -103,7 +103,7 @@ class LimitProcessingTests(unittest.TestCase):
         self.assertEqual(evaluations["t_100"]["value"], Decimal("6"))
         self.assertEqual(evaluations["t_100"]["status"], "no_limit")
 
-    def test_flag_service_creates_notifications_and_resolves_open_flags(self):
+    def test_flag_service_bundles_notifications_and_keeps_breaches_recorded(self):
         repository = FlagRepositoryStub()
         notifications = NotificationServiceStub()
         service = LimitFlagService(repository, notifications)
@@ -123,16 +123,17 @@ class LimitProcessingTests(unittest.TestCase):
         self.assertEqual(created[0]["action"], "created")
         self.assertEqual(repository.open_calls[0]["sample_id"], 7)
         self.assertEqual(len(notifications.created), 1)
+        self.assertEqual(notifications.created[0]["sample_id"], 7)
+        self.assertEqual(notifications.created[0]["batch_nr"], "B-7")
 
         within = dict(outside, value=Decimal("10"), status="within")
-        resolved = service.process_evaluations(
+        unchanged = service.process_evaluations(
             7, "test", {"measurement": within}
         )
 
-        self.assertEqual(resolved[0]["action"], "resolved")
-        self.assertEqual(resolved[0]["flag_id"], 41)
-        self.assertEqual(repository.resolve_calls[0]["field_name"], "measurement")
-        self.assertEqual(notifications.closed, [41])
+        self.assertEqual(unchanged, [])
+        self.assertEqual(len(repository.open_calls), 1)
+        self.assertEqual(len(notifications.created), 1)
 
     def test_processing_looks_up_product_and_passes_stage(self):
         class EvaluationStub:
@@ -311,6 +312,133 @@ class LimitProcessingTests(unittest.TestCase):
         })
         self.assertEqual(processor.process_test.call_count, 8)
         processor.process_tensile.assert_called_once()
+
+    def test_notification_summary_keeps_batch_alerts_individual_and_dismissible(self):
+        from services.notifications_service import NotificationsService
+
+        repository = Mock()
+        repository.get_notification_summary.return_value = [{
+            "notification_type": "change_request",
+            "active_count": 2,
+            "unread_count": 1,
+            "latest_created_at": datetime(2026, 12, 4, 10, 0)
+        }]
+        repository.get_active_limit_batch_notifications.return_value = [{
+            "notification_id": 25,
+            "notification_type": "limit_exceeded",
+            "title": "Limietoverschrijding — B-25",
+            "message": "Deze batch bevat meetresultaten buiten de limieten.",
+            "link": "/limits/exceedances",
+            "is_read": False,
+            "created_at": datetime(2026, 12, 4, 11, 0)
+        }]
+
+        notifications = NotificationsService(repository).get_notification_summary(9)
+
+        self.assertEqual(len(notifications), 2)
+        batch_alert = notifications[0]
+        self.assertEqual(batch_alert["notification_id"], 25)
+        self.assertTrue(batch_alert["dismissible"])
+        self.assertEqual(batch_alert["unread_count"], 1)
+        self.assertEqual(notifications[1]["count"], 2)
+        repository.get_active_limit_batch_notifications.assert_called_once_with(9)
+
+    def test_dismiss_route_only_uses_the_logged_in_user(self):
+        import app as app_module
+
+        with patch(
+            "routes.notifications.service.dismiss_limit_batch_notification",
+            return_value=True
+        ) as dismiss:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+
+            response = client.post("/notifications/25/dismiss")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"success": True})
+        dismiss.assert_called_once_with(user_id=17, notification_id=25)
+
+    def test_limit_notification_dismissal_is_scoped_to_its_owner(self):
+        from repositories.notifications_repository import NotificationsRepository
+
+        class Cursor:
+            def execute(self, query, params):
+                self.query = query
+                self.params = params
+
+            def fetchone(self):
+                return (25,)
+
+            def close(self):
+                pass
+
+        class Connection:
+            def __init__(self):
+                self.cursor_instance = Cursor()
+
+            def cursor(self):
+                return self.cursor_instance
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+        connection = Connection()
+        with patch(
+            "repositories.notifications_repository.get_connection",
+            return_value=connection
+        ):
+            dismissed = NotificationsRepository().dismiss_limit_batch_notification(
+                user_id=17,
+                notification_id=25
+            )
+
+        self.assertTrue(dismissed)
+        self.assertEqual(connection.cursor_instance.params, (25, 17))
+        self.assertIn("AND user_id = %s", connection.cursor_instance.query)
+        self.assertIn("AND reference_type = 'limit_batch'", connection.cursor_instance.query)
+
+    def test_exceedance_page_groups_breaches_per_batch(self):
+        import app as app_module
+
+        detected_at = datetime(2026, 12, 4, 10, 0)
+        rows = [
+            {
+                "sample_id": 7, "batch_nr": "B-7", "product_id": 3,
+                "test_key": "rheology", "field_name": "yield_stress",
+                "test_stage": "initial", "measured_value": Decimal("12"),
+                "min_value": Decimal("1"), "max_value": Decimal("10"),
+                "detected_at": detected_at
+            },
+            {
+                "sample_id": 7, "batch_nr": "B-7", "product_id": 3,
+                "test_key": "rheology", "field_name": "vis_at_1",
+                "test_stage": "initial", "measured_value": Decimal("15"),
+                "min_value": Decimal("1"), "max_value": Decimal("10"),
+                "detected_at": detected_at
+            }
+        ]
+        with patch("routes.limit_flags.flag_service.get_breaches", return_value=rows), \
+             patch(
+                 "routes.limit_flags.limits_repository.get_products_for_limits",
+                 return_value=[{"product_id": 3, "display_name": "Product X"}]
+             ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+            response = client.get("/limits/exceedances")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data.count(b"B-7"), 1)
+        self.assertIn(b"Yield Stress", response.data)
+        self.assertIn(b"Viscositeit @ 1", response.data)
 
 
 if __name__ == "__main__":

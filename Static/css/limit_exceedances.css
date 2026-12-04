@@ -43,7 +43,7 @@
 
 .limit-exceedances-table {
     width: 100%;
-    min-width: 1000px;
+    min-width: 760px;
 
     border-collapse: collapse;
 }
@@ -76,6 +76,21 @@
 .limit-measured-value {
     color: #dc2626;
     font-weight: 700;
+}
+
+.limit-breach-list ul {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.limit-breach-list li {
+    padding: 5px 0;
+}
+
+.limit-breach-list small {
+    display: block;
+    margin-top: 3px;
+    color: #6b7280;
 }
 
 

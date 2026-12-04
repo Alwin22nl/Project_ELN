@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify, session
+from flask import Blueprint, jsonify, session, url_for
 from helper import login_required
 
 from repositories.notifications_repository import NotificationsRepository
@@ -22,6 +22,13 @@ def get_notifications():
         )
     )
 
+    for notification in notifications:
+        if notification["dismissible"]:
+            notification["dismiss_url"] = url_for(
+                "notifications.dismiss_limit_batch_notification",
+                notification_id=notification["notification_id"]
+            )
+
     has_unread = any(
         notification["unread_count"] > 0
         for notification in notifications
@@ -42,3 +49,19 @@ def mark_notifications_read():
     return jsonify({
         "success": True
     })
+
+
+@notification_bp.route(
+    "/notifications/<int:notification_id>/dismiss",
+    methods=["POST"]
+)
+@login_required
+def dismiss_limit_batch_notification(notification_id):
+    dismissed = service.dismiss_limit_batch_notification(
+        user_id=session["user_id"],
+        notification_id=notification_id
+    )
+    if not dismissed:
+        return jsonify({"success": False}), 404
+
+    return jsonify({"success": True})

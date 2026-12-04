@@ -129,57 +129,29 @@ class LimitFlagRepository:
             cursor.close()
             connection.close()
 
-    def resolve_flag(
-            self,
-            sample_id,
-            test_key,
-            field_name,
-            test_stage,
-            reason="Resultaat binnen limieten"
-    ):
+    def get_batch_number(self, sample_id):
         connection = get_connection()
-        cursor = connection.cursor()
+        cursor = get_dict_cursor(connection)
 
         try:
             cursor.execute(
                 """
-                UPDATE limit_flags
-                SET
-                    status = 'resolved',
-                    resolved_at = CURRENT_TIMESTAMP,
-                    resolution_reason = %s,
-                    last_evaluated_at = CURRENT_TIMESTAMP
+                SELECT batch_nr
+                FROM samples
                 WHERE sample_id = %s
-                    AND test_key = %s
-                    AND field_name = %s
-                    AND test_stage = %s
-                    AND status = 'open'
-                RETURNING limit_flag_id
                 """,
-                (
-                    reason,
-                    sample_id,
-                    test_key,
-                    field_name,
-                    test_stage
-                )
+                (sample_id,)
             )
-
-            result = cursor.fetchone()
-
-            connection.commit()
-
-            return result[0] if result else None
-
-        except Exception:
-            connection.rollback()
-            raise
+            sample = cursor.fetchone()
+            if sample is None:
+                raise ValueError("De geselecteerde batch bestaat niet.")
+            return sample["batch_nr"]
 
         finally:
             cursor.close()
             connection.close()
 
-    def get_open_flags(self):
+    def get_breaches(self):
         connection = get_connection()
         cursor = connection.cursor(cursor_factory=RealDictCursor)
 
@@ -204,7 +176,6 @@ class LimitFlagRepository:
                     ON s.sample_id = lf.sample_id
                 JOIN limits AS l
                     ON l.limit_id = lf.limit_id
-                WHERE lf.status = 'open'
                 ORDER BY lf.detected_at DESC
                 """
             )

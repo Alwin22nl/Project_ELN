@@ -55,7 +55,6 @@ class NotificationsService:
 
     def get_notification_summary(self, user_id):
         rows = self.repository.get_notification_summary(user_id)
-
         notifications = []
 
         for row in rows:
@@ -71,16 +70,45 @@ class NotificationsService:
                 "message": config["message"],
                 "link": config["link"],
                 "count": row["active_count"],
-                "unread_count": row["unread_count"]
+                "unread_count": row["unread_count"],
+                "dismissible": False,
+                "created_at": row["latest_created_at"]
             })
+
+        for row in self.repository.get_active_limit_batch_notifications(user_id):
+            notifications.append({
+                "notification_id": row["notification_id"],
+                "type": row["notification_type"],
+                "title": row["title"],
+                "message": row["message"],
+                "link": row["link"],
+                "count": 1,
+                "unread_count": 0 if row["is_read"] else 1,
+                "dismissible": True,
+                "created_at": row["created_at"]
+            })
+
+        notifications.sort(
+            key=lambda notification: notification["created_at"],
+            reverse=True
+        )
+        for notification in notifications:
+            notification.pop("created_at")
 
         return notifications
 
     def get_limit_notification_recipients(self):
         return self.repository.get_limit_notification_recipients()
 
-    def close_limit_flag_notifications(self, flag_id):
-        self.repository.close_notifications(
-            reference_type="limit_flag",
-            reference_id=flag_id
+    def upsert_limit_batch_notification(self, user_id, sample_id, batch_nr):
+        self.repository.upsert_limit_batch_notification(
+            user_id=user_id,
+            sample_id=sample_id,
+            batch_nr=batch_nr
+        )
+
+    def dismiss_limit_batch_notification(self, user_id, notification_id):
+        return self.repository.dismiss_limit_batch_notification(
+            user_id=user_id,
+            notification_id=notification_id
         )
