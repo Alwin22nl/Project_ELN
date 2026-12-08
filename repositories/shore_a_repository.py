@@ -3,27 +3,46 @@ from database import get_connection, get_dict_cursor
 
 class ShoreARepository:
     def add_prep_result(self, result: ShoreAPrepResult):
-        connection = get_connection()
-        cursor = connection.cursor()
+        self.add_prep_results([result])
 
-        try: 
-            cursor.execute(
-                """
-                INSERT INTO shore_a_preparation
-                (
-                    sample_id,
-                    operator_id,
-                    remark
+    def add_prep_results(self, results: list[ShoreAPrepResult]):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            sample_ids = [int(result.sample_id) for result in results]
+            if len(sample_ids) != len(set(sample_ids)):
+                raise ValueError("Dezelfde batch is meerdere keren geselecteerd.")
+
+            eligible_ids = {
+                row["sample_id"]
+                for row in self._get_samples_for_prep(cursor)
+            }
+            if any(sample_id not in eligible_ids for sample_id in sample_ids):
+                raise ValueError(
+                    "Een of meer batches zijn niet meer beschikbaar. "
+                    "Ververs de pagina en probeer het opnieuw."
                 )
-                VALUES
-                (%s,%s,%s)
-                """,
-                (
-                    result.sample_id,
-                    result.operator_id,
-                    result.remark,
+
+            for result in results:
+                cursor.execute(
+                    """
+                    INSERT INTO shore_a_preparation
+                    (
+                        sample_id,
+                        operator_id,
+                        remark,
+                        prepared_date
+                    )
+                    VALUES (%s,%s,%s,%s)
+                    """,
+                    (
+                        result.sample_id,
+                        result.operator_id,
+                        result.remark,
+                        result.prepared_date,
+                    )
                 )
-            )
 
             connection.commit()
 
@@ -80,13 +99,15 @@ class ShoreARepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_prep(self, product_id):
-        connection = get_connection()
-        cursor = get_dict_cursor(connection)
+    def _get_samples_for_prep(self, cursor, product_id=None):
+        product_filter = ""
+        params = ()
+        if product_id is not None:
+            product_filter = "AND samples.product_id = %s"
+            params = (product_id,)
 
-        try:
-            cursor.execute(
-                """
+        cursor.execute(
+            """
                 SELECT
                     samples.sample_id,
                     samples.batch_nr AS display_name,
@@ -99,7 +120,7 @@ class ShoreARepository:
                 LEFT JOIN shore_a_preparation AS shore_a_prep
                 ON shore_a_prep.sample_id = samples.sample_id
                 WHERE product_test_requirements.test_type_id = 3
-                AND samples.product_id = %s
+                {product_filter}
                 AND shore_a_prep.sample_id IS NULL
                 AND samples.prod_date <= CURRENT_DATE - 7
                 AND
@@ -112,12 +133,17 @@ class ShoreARepository:
                     ) = 0
                 )
                 ORDER BY samples.product_id, samples.sample_id;
-                """,
-                (product_id,)
-            )
+            """.format(product_filter=product_filter),
+            params
+        )
+        return cursor.fetchall()
 
-            return cursor.fetchall()
+    def get_samples_for_prep(self, product_id=None):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
 
+        try:
+            return self._get_samples_for_prep(cursor, product_id)
         finally:
             cursor.close()
             connection.close()

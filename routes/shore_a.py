@@ -8,7 +8,7 @@ from flask import(
     flash
 )
 
-from datetime import date
+from datetime import date, datetime
 from helper import login_required
 
 from repositories.shore_a_repository import ShoreARepository
@@ -34,11 +34,14 @@ def shore_a():
 def shore_a_prep():
     if request.method == "POST":
         try:
-            service.submit_prep_result(
+            batch_count = service.submit_prep_results(
                 request.form,
                 operator_id=session["user_id"]
             )
-            flash("Batch met succes geregistreerd!", "success")
+            flash(
+                "{} batches met succes geregistreerd!".format(batch_count),
+                "success"
+            )
 
         except ValueError as e:
             flash(str(e), "error")
@@ -47,13 +50,14 @@ def shore_a_prep():
             url_for("shore_a.shore_a_prep")
         )
     
-    products, results = service.get_prep_overview()
+    samples, results = service.get_prep_overview()
 
     return render_template(
         "tests/shore_a/shore_a_prep.html",
-        products=products,
-        results = results,
-        today=date.today()
+        samples=samples,
+        results=results,
+        today=date.today(),
+        now=datetime.now()
     )
 
 @shore_a_bp.route("/shore_a/shore_a_test", methods=["GET", "POST"])
@@ -83,10 +87,10 @@ def shore_a_test():
     )
 
   
-@shore_a_bp.route("/get_shore_a_prep_samples/<int:product_id>")
+@shore_a_bp.route("/get_shore_a_prep_samples")
 @login_required
-def get_shore_a_prep_samples(product_id):
-    samples = service.get_samples_for_prep(product_id)
+def get_shore_a_prep_samples():
+    samples = service.get_samples_for_prep()
 
     return {
         "samples": samples

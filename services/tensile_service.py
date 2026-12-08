@@ -1,21 +1,42 @@
+from datetime import datetime
+
 from models.tensile import TensilePrep, TensileMeasure, TensileTest
 
 class TensileService:
     def __init__(self, repository):
         self.repository = repository
 
-    def submit_prep_result(self, form, operator_id):
-        sample_id = int(form["sample_id"])
+    def submit_prep_results(self, form, operator_id):
+        raw_sample_ids = form.getlist("sample_id[]")
+        if not raw_sample_ids:
+            raise ValueError("Selecteer minimaal één batch.")
 
-        if self.repository.tensile_prep_exists(sample_id):
-            raise ValueError("Deze Batch is al geregistreerd!")
+        try:
+            sample_ids = [int(value) for value in raw_sample_ids]
+            prepared_date = datetime.strptime(
+                form["prepared_date"],
+                "%Y-%m-%dT%H:%M"
+            )
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(
+                "Selecteer geldige batches en voer een geldige datum en tijd in."
+            )
 
-        result = TensilePrep(
-            sample_id=sample_id,
-            operator_id=operator_id,
-            remark=form["remark"]
-        )
-        self.repository.add_prep_result(result)
+        if len(sample_ids) != len(set(sample_ids)):
+            raise ValueError("Dezelfde batch is meerdere keren geselecteerd.")
+
+        remark = form.get("remark", "")
+        results = [
+            TensilePrep(
+                sample_id=str(sample_id),
+                operator_id=operator_id,
+                remark=remark,
+                prepared_date=prepared_date,
+            )
+            for sample_id in sample_ids
+        ]
+        self.repository.add_prep_results(results)
+        return len(results)
 
     def submit_measurements(self, form):
 
