@@ -96,7 +96,7 @@ class DensityRepository:
             cursor.close()
             connection.close()
 
-    def get_available_samples(self, product_id):
+    def get_available_samples(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -105,28 +105,27 @@ class DensityRepository:
                 """
                 SELECT
                     samples.sample_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM samples
+                JOIN products
+                ON products.product_id = samples.product_id
+                JOIN product_test_requirements AS ptr
+                ON ptr.product_id = products.product_id
                 LEFT JOIN density
                 ON density.sample_id = samples.sample_id
-                WHERE samples.product_id = %s
+                WHERE ptr.test_type_id = 4
                 AND samples.prod_date <= CURRENT_DATE -7
                 AND (
                     samples.batch_sequence = 1
                     OR MOD(
                         samples.batch_sequence,
-                        (
-                        SELECT frequency
-                        FROM product_test_requirements
-                        WHERE product_id = samples.product_id
-                        AND test_type_id = 4
-                        )
+                        ptr.frequency
                     ) = 0
                 )
                 AND density.sample_id IS NULL
-                ORDER BY samples.sample_id
-                """,
-                (product_id,),
+                ORDER BY products.product_name, samples.sample_id
+                """
             )
 
             return cursor.fetchall()

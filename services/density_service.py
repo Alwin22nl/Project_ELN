@@ -22,18 +22,19 @@ class DensityService:
         self.repository.add_result(result, density_product)
 
     def get_overview(self):
-        products = self.repository.get_required_products()
+        samples = self.get_available_samples()
         results = self.repository.get_latest_results()
 
-        return products, results
+        return samples, results
 
-    def get_available_samples(self, product_id):
-        samples = self.repository.get_available_samples(product_id)
+    def get_available_samples(self):
+        samples = self.repository.get_available_samples()
 
         return [
             {
                 "sample_id": sample["sample_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]

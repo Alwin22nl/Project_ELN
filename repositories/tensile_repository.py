@@ -3,27 +3,46 @@ from database import get_connection, get_dict_cursor
 
 class TensileRepository:
     def add_prep_result(self, result: TensilePrep):
-        connection = get_connection()
-        cursor = connection.cursor()
+        self.add_prep_results([result])
 
-        try: 
-            cursor.execute(
-                """
-                INSERT INTO tensile_strength_preparation
-                (
-                    sample_id,
-                    operator_id,
-                    remark
+    def add_prep_results(self, results: list[TensilePrep]):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            sample_ids = [int(result.sample_id) for result in results]
+            if len(sample_ids) != len(set(sample_ids)):
+                raise ValueError("Dezelfde batch is meerdere keren geselecteerd.")
+
+            eligible_ids = {
+                row["sample_id"]
+                for row in self._get_samples_for_prep(cursor)
+            }
+            if any(sample_id not in eligible_ids for sample_id in sample_ids):
+                raise ValueError(
+                    "Een of meer batches zijn niet meer beschikbaar. "
+                    "Ververs de pagina en probeer het opnieuw."
                 )
-                VALUES
-                (%s,%s,%s)
-                """,
-                (
-                    result.sample_id,
-                    result.operator_id,
-                    result.remark,
+
+            for result in results:
+                cursor.execute(
+                    """
+                    INSERT INTO tensile_strength_preparation
+                    (
+                        sample_id,
+                        operator_id,
+                        remark,
+                        prepared_date
+                    )
+                    VALUES (%s,%s,%s,%s)
+                    """,
+                    (
+                        result.sample_id,
+                        result.operator_id,
+                        result.remark,
+                        result.prepared_date,
+                    )
                 )
-            )
 
             connection.commit()
 
@@ -144,44 +163,45 @@ class TensileRepository:
             cursor.close()
             connection.close()
 
+    def _get_samples_for_prep(self, cursor):
+        cursor.execute(
+            """
+            SELECT
+                samples.sample_id,
+                samples.batch_nr,
+                products.product_name
+            FROM samples
+            JOIN products
+            ON products.product_id = samples.product_id
+            JOIN product_test_requirements
+            ON product_test_requirements.product_id =
+            products.product_id
+            LEFT JOIN tensile_strength_preparation
+            ON tensile_strength_preparation.sample_id =
+            samples.sample_id
+            WHERE product_test_requirements.test_type_id = 5
+            AND tensile_strength_preparation.sample_id IS NULL
+            AND samples.prod_date <= CURRENT_DATE - 7
+            AND
+            (
+                samples.batch_sequence = 1
+                OR
+                MOD(
+                    samples.batch_sequence,
+                    product_test_requirements.frequency
+                ) = 0
+            )
+            ORDER BY samples.product_id, samples.sample_id;
+            """
+        )
+        return cursor.fetchall()
+
     def get_samples_for_prep(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
         try:
-            cursor.execute(
-                """
-                SELECT
-                    samples.sample_id,
-                    samples.batch_nr,
-                    products.product_name
-                FROM samples
-                JOIN products
-                ON products.product_id = samples.product_id
-                JOIN product_test_requirements
-                ON product_test_requirements.product_id =
-                products.product_id
-                LEFT JOIN tensile_strength_preparation
-                ON tensile_strength_preparation.sample_id =
-                samples.sample_id
-                WHERE
-                    product_test_requirements.test_type_id = 5
-                AND tensile_strength_preparation.sample_id IS NULL
-                AND samples.prod_date <= CURRENT_DATE - 7
-                AND
-                (
-                    samples.batch_sequence = 1
-                    OR
-                    MOD(
-                        samples.batch_sequence,
-                        product_test_requirements.frequency
-                    ) = 0
-                )
-                ORDER BY samples.product_id, samples.sample_id;
-                """
-            )
-
-            return cursor.fetchall()
+            return self._get_samples_for_prep(cursor)
 
         finally:
             cursor.close()

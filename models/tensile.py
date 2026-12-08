@@ -1,10 +1,12 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 @dataclass
 class TensilePrep:
     sample_id: str
     operator_id: int
     remark: str
+    prepared_date: datetime = field(default_factory=datetime.now)
 
 @dataclass
 class TensileMeasure:

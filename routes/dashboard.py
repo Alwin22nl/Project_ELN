@@ -35,11 +35,15 @@ def dashboard():
 @login_required
 def place_afterstorage():
     try:
-        service.place_afterstorage(
-            sample_id=request.form["sample_id"],
-            oven_location=request.form["oven_location"]
+        batch_count = service.place_afterstorage(
+            sample_ids=request.form.getlist("sample_id[]"),
+            oven_location=request.form.get("oven_location"),
+            remark=request.form.get("remark", "")
         )
-        flash("Batch met succes in de oven gezet!", "success")
+        flash(
+            "{} batches met succes in de oven gezet!".format(batch_count),
+            "success"
+        )
 
     except ValueError as e:
         flash(str(e), "error")
@@ -52,10 +56,14 @@ def place_afterstorage():
 @login_required
 def remove_afterstorage():
     try:
-        service.remove_afterstorage(
-            afterstorage_id=request.form["afterstorage_id"]
+        batch_count = service.remove_afterstorage(
+            afterstorage_ids=request.form.getlist("afterstorage_id[]"),
+            remark=request.form.get("remark", "")
         )
-        flash("Batch met succes uit de oven gehaald!", "success")
+        flash(
+            "{} batches met succes uit de oven gehaald!".format(batch_count),
+            "success"
+        )
 
     except ValueError as e:
         flash(str(e), "error")

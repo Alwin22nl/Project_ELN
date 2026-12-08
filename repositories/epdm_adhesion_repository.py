@@ -98,7 +98,7 @@ class EpdmAdhesionRepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_prep(self, product_id):
+    def get_samples_for_prep(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -117,7 +117,6 @@ class EpdmAdhesionRepository:
                 LEFT JOIN epdm_adhesion_preparation AS epdm_prep
                 ON epdm_prep.sample_id = samples.sample_id
                 WHERE ptr.test_type_id = 7
-                AND samples.product_id = %s
                 AND epdm_prep IS NULL
                 AND samples.prod_date <= CURRENT_DATE -7
                 AND
@@ -129,9 +128,8 @@ class EpdmAdhesionRepository:
                         ptr.frequency
                     ) = 0
                 )
-                ORDER BY samples.batch_sequence
-                """,
-                (product_id,)
+                ORDER BY products.product_name, samples.batch_sequence
+                """
             )
 
             return cursor.fetchall()
@@ -140,7 +138,7 @@ class EpdmAdhesionRepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_test(self, product_id):
+    def get_samples_for_test(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -149,18 +147,19 @@ class EpdmAdhesionRepository:
                 """
                 SELECT
                     samples.sample_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM samples
                 JOIN epdm_adhesion_preparation AS epdm_prep
                 ON epdm_prep.sample_id = samples.sample_id
+                JOIN products
+                ON products.product_id = samples.product_id
                 LEFT JOIN epdm_adhesion
                 ON epdm_adhesion.sample_id = samples.sample_id
-                WHERE samples.product_id = %s
-                AND epdm_adhesion.sample_id IS NULL
+                WHERE epdm_adhesion.sample_id IS NULL
                 AND epdm_prep.prepared_date::date <= CURRENT_DATE - INTERVAL '7 days'
-                ORDER BY samples.sample_id
-                """,
-                (product_id,)
+                ORDER BY products.product_name, samples.sample_id
+                """
             )
 
             return cursor.fetchall()

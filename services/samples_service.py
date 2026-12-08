@@ -7,6 +7,15 @@ class SamplesService:
 
     def register_sample(self, form):
         batch_nr = form["batch_nr"]
+        raw_product_id = form.get("product_id", "").strip()
+
+        try:
+            product_id = int(raw_product_id)
+        except (TypeError, ValueError):
+            return "Selecteer een geldig product."
+
+        if product_id <= 0 or not self.repository.product_exists(product_id):
+            return "Selecteer een geldig product."
 
         if self.repository.batch_exists(batch_nr):
             return f"Batch Nummer '{batch_nr}' bestaat al."
@@ -14,7 +23,7 @@ class SamplesService:
         sample = Samples(
             batch_nr=batch_nr,
             prod_date=date.fromisoformat(form["prod_date"]),
-            product_id=int(form["product_id"]),
+            product_id=product_id,
             afterstorage_required=(form.get("after_storage_required") == "true"),
             remark=form["remark"],
         )

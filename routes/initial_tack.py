@@ -40,20 +40,10 @@ def initial_tack():
         return redirect(
             url_for("initial_tack.initial_tack")
         )
-    products, results = service.get_overview()
+    samples, results = service.get_overview()
 
     return render_template(
         "tests/initial_tack.html",
-        products=products,
+        samples=samples,
         results=results
     )
-
-@initial_tack_bp.route("/get_initial_tack_samples/<int:product_id>")
-@login_required
-def get_initial_tack_samples(product_id):
-
-    samples = service.get_available_samples(product_id)
-
-    return {
-        "samples": samples
-    }

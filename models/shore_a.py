@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 @dataclass
 class ShoreATestResult:
@@ -18,3 +19,4 @@ class ShoreAPrepResult:
     sample_id : str
     operator_id : int
     remark : str
+    prepared_date : datetime = field(default_factory=datetime.now)

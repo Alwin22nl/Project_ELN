@@ -62,68 +62,82 @@ Zettex ELN
 {% endif %}
 <br>
 {% if after_storage_schedule %}
+{% set batches_to_place = after_storage_schedule
+    | selectattr("action", "equalto", "Place in oven")
+    | list
+%}
+{% set batches_to_remove = after_storage_schedule
+    | selectattr("action", "equalto", "Remove from oven")
+    | list
+%}
 <div class="dashboard-card full-width">
     <h2>After Storage Schedule</h2>
     <br>
-    <table class="task-table">
-        <thead>
-            <tr>
-                <th>Batch</th>
-                <th>Product</th>
-                <th>Deadline</th>
-                <th>Actie</th>
-            </tr>
-        </thead>
-        <tbody>
-        {% for row in after_storage_schedule %}
-            <tr>
-                <td>
-                    {{ row.batch_nr }} AS
-                </td>
-                <td>
-                    {{ row.product_name }}
-                </td>
-                <td>
-                    {{ row.due_date.strftime('%d-%m-%Y') }}
-                </td>
-                <td>
-                    {% if row.action == "Place in oven" %}
-                        <form method="POST"
-                              action="{{ url_for('dashboard.place_afterstorage') }}">
-                            <input type="hidden"
-                                   name="sample_id"
-                                   value="{{ row.sample_id }}">
-                            <label>
-                                Oven:
-                            </label>
-                            <input type="text"
-                                   name="oven_location">
-                            <button type="submit">
-                                In oven plaatsen
-                            </button>
-                        </form>
-                    {% elif row.action == "Remove from oven" %}
-                        <form method="POST"
-                              action="{{ url_for('dashboard.remove_afterstorage') }}">
-                            <input type="hidden"
-                                   name="afterstorage_id"
-                                   value="{{ row.afterstorage_id }}">
-                            <button type="submit">
-                                Uit oven halen
-                            </button>
-                        </form>
-                    {% endif %}
-                </td>
-            </tr>
-        {% else %}
-            <tr>
-                <td colspan="4">
-                    Geen after storage acties gepland
-                </td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
+    {% if batches_to_place %}
+        <h3>In de oven plaatsen</h3>
+        <form method="POST"
+              action="{{ url_for('dashboard.place_afterstorage') }}">
+            <fieldset>
+                <legend>Selecteer één of meer batches</legend>
+                {% for row in batches_to_place %}
+                    <label class="checkbox-label">
+                        <input
+                            type="checkbox"
+                            name="sample_id[]"
+                            value="{{ row.sample_id }}"
+                        >
+                        {{ row.batch_nr }} — {{ row.product_name }}
+                        ({{ row.due_date.strftime('%d-%m-%Y') }})
+                    </label>
+                {% endfor %}
+            </fieldset>
+            <label for="afterstorage_oven_location">Oven locatie</label>
+            <input
+                type="text"
+                id="afterstorage_oven_location"
+                name="oven_location"
+            >
+            <label for="afterstorage_place_remark">Opmerking (optioneel)</label>
+            <textarea
+                id="afterstorage_place_remark"
+                name="remark"
+                class="remark-input"
+            ></textarea>
+            <button type="submit">
+                Geselecteerde batches in de oven plaatsen
+            </button>
+        </form>
+    {% endif %}
+
+    {% if batches_to_remove %}
+        <h3>Uit de oven halen</h3>
+        <form method="POST"
+              action="{{ url_for('dashboard.remove_afterstorage') }}">
+            <fieldset>
+                <legend>Selecteer één of meer batches</legend>
+                {% for row in batches_to_remove %}
+                    <label class="checkbox-label">
+                        <input
+                            type="checkbox"
+                            name="afterstorage_id[]"
+                            value="{{ row.afterstorage_id }}"
+                        >
+                        {{ row.batch_nr }} AS — {{ row.product_name }}
+                        ({{ row.due_date.strftime('%d-%m-%Y') }})
+                    </label>
+                {% endfor %}
+            </fieldset>
+            <label for="afterstorage_remove_remark">Opmerking (optioneel)</label>
+            <textarea
+                id="afterstorage_remove_remark"
+                name="remark"
+                class="remark-input"
+            ></textarea>
+            <button type="submit">
+                Geselecteerde batches uit de oven halen
+            </button>
+        </form>
+    {% endif %}
 </div>
 {% endif %}
 <br>

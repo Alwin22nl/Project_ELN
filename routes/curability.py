@@ -51,11 +51,11 @@ def curability_prep():
             url_for("curability.curability_prep")
         )
 
-    products, results = service.get_prep_overview()
+    samples, results = service.get_prep_overview()
 
     return render_template(
         "tests/curability/curability_prep.html",
-        products=products,
+        samples=samples,
         results=results,
         now=datetime.now()
     )
@@ -106,12 +106,3 @@ def curability_test():
         samples=samples,
         results=results
     )
-
-@curability_bp.route("/get_curability_prep_samples/<int:product_id>")
-@login_required
-def get_curability_prep_samples(product_id):
-    samples = service.get_samples_for_prep(product_id)
-
-    return {
-        "samples": samples
-    }

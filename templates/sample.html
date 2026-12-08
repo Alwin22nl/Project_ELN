@@ -39,7 +39,8 @@ Zettex ELN
             <input type="date" name="prod_date"><br><br>
 
             <label>Product</label><br>
-            <select name="product_id">
+            <select name="product_id" required>
+                <option value="" selected disabled>Selecteer product...</option>
 
                 {% for product in products %}
                     <option value="{{ product.product_id }}">

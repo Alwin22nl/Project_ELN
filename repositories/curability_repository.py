@@ -171,17 +171,11 @@ class CurabilityRepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_prep(self, product_id=None):
+    def get_samples_for_prep(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
         try:
-            product_filter = ""
-            params = ()
-            if product_id is not None:
-                product_filter = "AND samples.product_id = %s"
-                params = (product_id, product_id)
-
             cursor.execute(
                 """
                 SELECT
@@ -198,7 +192,6 @@ class CurabilityRepository:
                 ON curability_prep.sample_id = samples.sample_id
                 WHERE ptr.test_type_id = 2
                 AND curability_prep.sample_id IS NULL
-                {product_filter}
                 AND samples.prod_date <= CURRENT_DATE - 7
                 AND
                 (
@@ -227,10 +220,8 @@ class CurabilityRepository:
                 WHERE ptr.test_type_id = 2
                 AND after_storage.removed_from_oven IS NOT NULL
                 AND curability_prep.afterstorage_id IS NULL
-                {product_filter}
-                ORDER BY sample_id
-                """.format(product_filter=product_filter),
-                params
+                ORDER BY product_name, sample_id
+                """
             )
 
             return cursor.fetchall()
@@ -249,10 +240,13 @@ class CurabilityRepository:
                 SELECT
                     samples.sample_id,
                     NULL::INTEGER AS afterstorage_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM curability_preparation AS curability_prep
                 JOIN samples
                 ON samples.sample_id = curability_prep.sample_id
+                JOIN products
+                ON products.product_id = samples.product_id
                 LEFT JOIN curability
                 ON curability.sample_id = samples.sample_id
                 WHERE curability.sample_id IS NULL
@@ -262,10 +256,13 @@ class CurabilityRepository:
                 SELECT
                     samples.sample_id,
                     after_storage.afterstorage_id,
-                    samples.batch_nr || ' AS' AS display_name
+                    samples.batch_nr || ' AS' AS display_name,
+                    products.product_name
                 FROM after_storage
                 JOIN samples
                 ON samples.sample_id = after_storage.sample_id
+                JOIN products
+                ON products.product_id = samples.product_id
                 JOIN curability_preparation AS curability_prep
                 ON curability_prep.afterstorage_id = after_storage.afterstorage_id
                 LEFT JOIN curability
@@ -342,7 +339,13 @@ class CurabilityRepository:
                     AND curability.afterstorage_id = curability_prep.afterstorage_id
                 )
                 WHERE curability.cureability_id IS NULL
-                ORDER BY curability_prep.prepared_date DESC
+                ORDER BY
+                    CASE
+                        WHEN curability_prep.removed_24h_at IS NULL THEN 0
+                        WHEN curability_prep.removed_7d_at IS NULL THEN 1
+                        ELSE 2
+                    END,
+                    curability_prep.prepared_date ASC
                 """
             )
 

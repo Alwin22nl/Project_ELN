@@ -28,34 +28,9 @@ Zettex ELN
 
         <form method="POST">
 
-            <!-- PRODUCT -->
-            <label for="product_select">
-                Filter op product
-            </label>
-
-            <select
-                id="product_select"
-            >
-                <option value="">
-                    Selecteer Product...
-                </option>
-
-                {% for product in products %}
-                    <option value="{{ product.product_id }}">
-                        {{ product.product_name }}
-                    </option>
-                {% endfor %}
-            </select>
-
-
-            <br><br>
-
-
-            <fieldset id="sample_fieldset" disabled>
+            <fieldset>
                 <legend>Selecteer één of meer batches</legend>
-                <div id="sample_list">
-                    Selecteer eerst een product...
-                </div>
+                <div id="sample_list"></div>
             </fieldset>
 
             <section class="curability-selection">
@@ -248,14 +223,12 @@ Zettex ELN
 
 
 <script>
-const productSelect = document.getElementById("product_select");
-const sampleFieldset = document.getElementById("sample_fieldset");
 const sampleList = document.getElementById("sample_list");
 const selectedBatchList = document.getElementById("selected_batches");
 const selectedBatchInputs = document.getElementById("selected_batch_inputs");
 const selectionStorageKey = "curability-prep-{{ session.get('user_id')|tojson }}";
 const currentCheckboxes = new Map();
-let latestRequest = 0;
+const availableSamples = {{ samples|tojson }};
 
 function loadSelectedBatches() {
     const stored = sessionStorage.getItem(selectionStorageKey);
@@ -374,7 +347,10 @@ function renderAvailableBatches(samples) {
             renderSelectedBatches();
         });
 
-        label.append(checkbox, " " + sample.display_name);
+        label.append(
+            checkbox,
+            " " + sample.display_name + " — " + sample.product_name
+        );
         sampleList.appendChild(label);
     });
 
@@ -382,42 +358,7 @@ function renderAvailableBatches(samples) {
 }
 
 renderSelectedBatches();
-
-productSelect.addEventListener("change", function () {
-    const productId = this.value;
-    const requestId = ++latestRequest;
-    currentCheckboxes.clear();
-    sampleList.textContent = productId
-        ? "Batches laden..."
-        : "Selecteer eerst een product...";
-    sampleFieldset.disabled = !productId;
-
-    if (!productId) {
-        return;
-    }
-
-    fetch("/test/get_curability_prep_samples/" + productId)
-        .then(response => {
-            if (!response.ok) {
-                throw new Error("HTTP error " + response.status);
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (requestId !== latestRequest) {
-                return;
-            }
-            renderAvailableBatches(data.samples);
-            sampleFieldset.disabled = false;
-        })
-        .catch(error => {
-            if (requestId !== latestRequest) {
-                return;
-            }
-            console.error("Error loading Curability preparation samples:", error);
-            sampleList.textContent = "Fout bij laden van batches. Probeer het opnieuw.";
-        });
-});
+renderAvailableBatches(availableSamples);
 
 document.addEventListener("DOMContentLoaded", function () {
     const registrationSucceeded = Array.from(

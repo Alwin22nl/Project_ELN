@@ -71,7 +71,7 @@ Zettex ELN
             <option
                 value="{{ sample.sample_id }}"
                 data-afterstorage="{{ sample.afterstorage_id or '' }}">
-                {{ sample.display_name }}
+                {{ sample.display_name }} — {{ sample.product_name }}
             </option>
             {% endfor %}
         </select>

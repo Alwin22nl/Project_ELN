@@ -43,35 +43,37 @@ class AdhesionService:
         self.repository.submit_test_results(result)
 
     def get_prep_overview(self):
-        products = self.repository.get_required_products()
+        samples = self.get_samples_for_prep()
         results = self.repository.get_prep_list()
 
-        return products, results
+        return samples, results
 
     def get_test_overview(self):
-        products = self.repository.get_required_products()
+        samples = self.get_samples_for_test()
         results = self.repository.get_latest_results()
 
-        return products, results
+        return samples, results
     
-    def get_samples_for_prep(self, product_id):
-        samples = self.repository.get_samples_for_prep(product_id)
+    def get_samples_for_prep(self):
+        samples = self.repository.get_samples_for_prep()
 
         return [
             {
                 "sample_id": sample["sample_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]
 
-    def get_samples_for_test(self, product_id):
-        samples = self.repository.get_samples_for_test(product_id)
+    def get_samples_for_test(self):
+        samples = self.repository.get_samples_for_test()
 
         return [
             {
                 "sample_id": sample["sample_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]

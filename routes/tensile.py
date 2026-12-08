@@ -8,7 +8,7 @@ from flask import(
     flash
 )
 
-from datetime import date
+from datetime import date, datetime
 from helper import login_required
 
 from repositories.tensile_repository import TensileRepository
@@ -34,11 +34,14 @@ def tensile():
 def tensile_prep():
     if request.method == "POST":
         try:
-            service.submit_prep_result(
+            batch_count = service.submit_prep_results(
                 request.form,
                 operator_id=session["user_id"]
             )
-            flash("Batch met succes geregistreed!", "success")
+            flash(
+                "{} batches met succes geregistreerd!".format(batch_count),
+                "success"
+            )
 
         except ValueError as e:
             flash(str(e), "error")
@@ -52,7 +55,8 @@ def tensile_prep():
         "tests/tensile/tensile_prep.html",
         samples=samples,
         prepared=prepared,
-        today=date.today()
+        today=date.today(),
+        now=datetime.now()
     )
 
 @tensile_bp.route("/tensile/tensile_measure", methods=["GET", "POST"])

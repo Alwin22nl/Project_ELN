@@ -17,25 +17,46 @@ Zettex ELN
 <div class="container">
     <!-- LEFT PANEL -->
     <div class="left-panel">
-        <h2>Nieuwe Dumbell Vullen</h2>
+        <h2>Nieuwe dumbbell-mallen vullen</h2>
         <form method="POST">
-            <label>Selecteer Batch</label>
-            <select name="sample_id" required>
-                <option value="">
-                    Selecteer Batch...
-                </option>
-                {% for sample in samples %}
-                <option value="{{ sample.sample_id }}">
-                    {{ sample.batch_nr }} - {{ sample.product_name }}
-                 </option>
-                {% endfor %}
-            </select>
-            <br><br>
-            <label>Opmerking</label>
-            <textarea name="remark" class="remark-input"></textarea>
-            <br><br>
+            <fieldset>
+                <legend>Selecteer één of meer batches</legend>
+                <div id="sample_list">
+                    {% for sample in samples %}
+                        <label class="checkbox-label">
+                            <input
+                                type="checkbox"
+                                name="sample_id[]"
+                                value="{{ sample.sample_id }}"
+                                data-display="{{ sample.batch_nr }} — {{ sample.product_name }}"
+                            >
+                            {{ sample.batch_nr }} — {{ sample.product_name }}
+                        </label>
+                    {% else %}
+                        Geen beschikbare batches.
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            <div class="curability-selection">
+                <h3>Geselecteerde batches</h3>
+                <div id="selected_batches">Geen geselecteerde batches.</div>
+            </div>
+
+            <label for="prepared_date">Datum en tijd van voorbereiding</label>
+            <input
+                type="datetime-local"
+                name="prepared_date"
+                id="prepared_date"
+                value="{{ now.strftime('%Y-%m-%dT%H:%M') }}"
+                required
+            >
+
+            <label for="remark">Gedeelde opmerking (optioneel)</label>
+            <textarea name="remark" id="remark" class="remark-input"></textarea>
+
             <button type="submit">
-                Registereer Batch
+                Registreer geselecteerde batches
             </button>
         </form>
     </div>
@@ -78,5 +99,26 @@ Zettex ELN
         </table>
     </div>
 </div>
+
+<script>
+const tensilePrepCheckboxes = document.querySelectorAll(
+    'input[name="sample_id[]"]'
+);
+const selectedBatches = document.getElementById("selected_batches");
+
+function updateSelectedBatches() {
+    const selected = Array.from(tensilePrepCheckboxes)
+        .filter(checkbox => checkbox.checked)
+        .map(checkbox => checkbox.dataset.display);
+
+    selectedBatches.textContent = selected.length
+        ? selected.join(", ")
+        : "Geen geselecteerde batches.";
+}
+
+tensilePrepCheckboxes.forEach(checkbox => {
+    checkbox.addEventListener("change", updateSelectedBatches);
+});
+</script>
 
 {% endblock %}
