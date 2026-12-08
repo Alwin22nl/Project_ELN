@@ -103,6 +103,28 @@ class SampleRepository:
             cursor.close()
             connection.close()
 
+    def product_exists(self, product_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM products
+                    WHERE product_id = %s
+                ) AS product_exists
+                """,
+                (product_id,)
+            )
+
+            return cursor.fetchone()["product_exists"]
+
+        finally:
+            cursor.close()
+            connection.close()
+
     def get_recent_samples(self, limit=25):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
