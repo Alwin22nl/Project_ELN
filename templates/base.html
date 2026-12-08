@@ -4,8 +4,9 @@
     <head>
         <link
             rel="icon"
-            type="image/png"
-            href="{{ url_for('static', filename='Pictures/pictogram.png') }}"
+            type="image/svg+xml"
+            sizes="any"
+            href="{{ url_for('static', filename='Pictures/pictogram.svg') }}"
         >
         <title>
             {% block title %}
@@ -24,8 +25,9 @@
                 <a class="brand" href="{{ url_for('dashboard.dashboard') }}">
                     <span class="brand-mark" aria-hidden="true">
                         <svg viewBox="0 0 32 32">
-                            <path d="M7 25h18M10 25l2-7 4-4V5m0 9 4 4 2 7M14 5h4M11 20h10" />
-                            <path d="M12 18h8" />
+                            <path d="M5 23V5h22v18M5 23h5m12 0h5M5 23l-3 4h28l-3-4M12 27h8" />
+                            <path d="M13 2h6m-5 0v9L7.8 22.2a2 2 0 0 0 1.7 3h13a2 2 0 0 0 1.7-3L17 11V2" />
+                            <path d="M10 20h12" />
                         </svg>
                     </span>
                     <span>Zettex <strong>ELN</strong></span>

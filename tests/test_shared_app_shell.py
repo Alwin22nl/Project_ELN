@@ -47,6 +47,7 @@ class SharedAppShellTests(unittest.TestCase):
             response = client.get("/")
 
         self.assertEqual(response.status_code, 200)
+        self.assertIn(b'href="/static/Pictures/pictogram.svg"', response.data)
         self.assertIn(b'class="sidebar"', response.data)
         self.assertIn(b'class="nav-link active"', response.data)
         self.assertIn(b'id="globalSearch"', response.data)
