@@ -342,7 +342,13 @@ class CurabilityRepository:
                     AND curability.afterstorage_id = curability_prep.afterstorage_id
                 )
                 WHERE curability.cureability_id IS NULL
-                ORDER BY curability_prep.prepared_date DESC
+                ORDER BY
+                    CASE
+                        WHEN curability_prep.removed_24h_at IS NULL THEN 0
+                        WHEN curability_prep.removed_7d_at IS NULL THEN 1
+                        ELSE 2
+                    END,
+                    curability_prep.prepared_date ASC
                 """
             )
 

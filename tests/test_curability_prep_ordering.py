@@ -1,0 +1,48 @@
+import unittest
+from unittest.mock import patch
+
+from repositories.curability_repository import CurabilityRepository
+
+
+class CurabilityPrepOrderingTests(unittest.TestCase):
+    def test_prep_list_prioritizes_24_hour_then_7_day_removal(self):
+        class Cursor:
+            query = None
+
+            def execute(self, query):
+                self.query = query
+
+            def fetchall(self):
+                return []
+
+            def close(self):
+                pass
+
+        class Connection:
+            def close(self):
+                pass
+
+        cursor = Cursor()
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=Connection()
+        ), patch(
+            "repositories.curability_repository.get_dict_cursor",
+            return_value=cursor
+        ):
+            CurabilityRepository().get_prep_list()
+
+        ordering = cursor.query.split("ORDER BY", 1)[1]
+        self.assertIn(
+            "WHEN curability_prep.removed_24h_at IS NULL THEN 0",
+            ordering
+        )
+        self.assertIn(
+            "WHEN curability_prep.removed_7d_at IS NULL THEN 1",
+            ordering
+        )
+        self.assertIn("curability_prep.prepared_date ASC", ordering)
+
+
+if __name__ == "__main__":
+    unittest.main()
