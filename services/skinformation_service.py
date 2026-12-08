@@ -1,4 +1,5 @@
 from models.skinformation import SkinformationResult
+from services.limit_processing_service import get_limit_processing_service
 
 class SkinformationService:
     def __init__(self, repository):
@@ -57,6 +58,21 @@ class SkinformationService:
                 results.append(result)
             
             self.repository.add_results(results)
+
+            for result in results:
+                get_limit_processing_service().process_test(
+                    sample_id=int(result.sample_id),
+                    test_key="skinformation",
+                    results={
+                        "skinformation_time": result.skinformation_time,
+                        "tack_free_time": result.tack_free_time
+                    },
+                    test_stage=(
+                        "after_storage"
+                        if result.afterstorage_id is not None
+                        else "initial"
+                    )
+                )
 
     def get_available_samples(self):
         samples = self.repository.get_available_samples()

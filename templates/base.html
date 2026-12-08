@@ -2,7 +2,11 @@
 <html>
 
     <head>
-
+        <link
+            rel="icon"
+            type="image/png"
+            href="{{ url_for('static', filename='Pictures/pictogram.png') }}"
+        >
         <title>
             {% block title %}
             Zettex ELN
@@ -49,6 +53,7 @@
                 </div>
                 {% endif %}
                 {% if session.role in ["R&D", "QC", "admin", "MANAGEMENT"]%}
+                <a href="{{ url_for('limit_flags.exceedances') }}">Limietoverschrijdingen</a>
                 <a href="{{ url_for('overview.overview_page') }}">Resultaten</a>
                 {% endif%}
                 {% if session.role in ["R&D", "QC", "admin", "SALES", "MANAGEMENT"]%}
@@ -57,6 +62,7 @@
                 {% if session.role == "admin" %}
                 <a href="{{ url_for('admin.audit_logs_admin') }}">Correction Logs</a>
                 <a href="{{ url_for('admin.admin_page') }}">Administration</a>
+                <a href="{{ url_for('limits.manage_limits') }}">Productlimieten</a>
                 {% endif %}
                 <div class="sidebar-bottom">
                     {% if session.get("user_id") %}
@@ -138,8 +144,41 @@
                             </div>
                         </div>
                     {% endif %}
+                    <button
+                        type="button"
+                        class="sidebar-version"
+                        id="releaseNotesButton"
+                        aria-haspopup="dialog"
+                        aria-controls="releaseNotesDialog"
+                    >
+                        v0.9.1
+                    </button>
                 </div>
             </nav>
+            <dialog
+                class="release-notes-dialog"
+                id="releaseNotesDialog"
+                aria-labelledby="releaseNotesTitle"
+            >
+                <div class="release-notes-header">
+                    <h2 id="releaseNotesTitle">Release notes — v0.9.1</h2>
+                    <button
+                        type="button"
+                        class="release-notes-close"
+                        id="releaseNotesClose"
+                        aria-label="Sluiten"
+                    >
+                        ×
+                    </button>
+                </div>
+                <ul>
+                    <li>Batchselectie over meerdere producttypen in test- en voorbereidingsschermen.</li>
+                    <li>Meerdere batches tegelijk in en uit de oven plaatsen, met een gedeelde optionele opmerking.</li>
+                    <li>Limietmeldingen per batch gebundeld en verwijderbaar vanuit het meldingscentrum.</li>
+                    <li>Versie beheer zichtbaar en laatste release notes toegevoegd</li>
+                    <li>Favicon toegevoegd</li>
+                </ul>
+            </dialog>
                 </header>
                 <main class="content">
                     <div class="page">
@@ -399,30 +438,67 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            data.notifications.forEach(
-                notification => {
+            data.notifications.forEach(notification => {
+                const item = document.createElement("div");
+                item.className = "notification-item";
 
-                    const item =
-                        document.createElement("a");
-
-                    item.className =
-                        "notification-item";
-
-                    item.href =
-                        notification.link || "#";
-
-                    item.innerHTML = `
-                        <div class="notification-title">
-                            ${notification.title}
-                        </div>
-
-                        <div class="notification-message">
-                            ${notification.message || ""}
-                        </div>
-                    `;
-                    list.appendChild(item);
+                const content = document.createElement(
+                    notification.link ? "a" : "div"
+                );
+                content.className = "notification-content";
+                if (notification.link) {
+                    content.href = notification.link;
                 }
-            );
+
+                const title = document.createElement("div");
+                title.className = "notification-title";
+                title.textContent = notification.title;
+
+                const message = document.createElement("div");
+                message.className = "notification-message";
+                message.textContent = notification.message || "";
+
+                content.append(title, message);
+                item.appendChild(content);
+
+                if (notification.dismissible && notification.dismiss_url) {
+                    const dismissButton = document.createElement("button");
+                    dismissButton.type = "button";
+                    dismissButton.className = "notification-dismiss";
+                    dismissButton.textContent = "Verwijder";
+                    dismissButton.addEventListener("click", async function () {
+                        try {
+                            const dismissResponse = await fetch(
+                                notification.dismiss_url,
+                                { method: "POST" }
+                            );
+                            if (!dismissResponse.ok) {
+                                throw new Error(
+                                    "HTTP error " + dismissResponse.status
+                                );
+                            }
+                            item.remove();
+                            if (!list.querySelector(".notification-item")) {
+                                list.innerHTML = `
+                                    <div class="notification-empty">
+                                        Geen meldingen
+                                    </div>
+                                `;
+                            }
+                            refreshNotifications();
+                        } catch (error) {
+                            console.error(
+                                "Limietmelding kon niet worden verwijderd:",
+                                error
+                            );
+                            alert("De melding kon niet worden verwijderd. Probeer het opnieuw.");
+                        }
+                    });
+                    item.appendChild(dismissButton);
+                }
+
+                list.appendChild(item);
+            });
         } catch (error) {
 
             console.error(
@@ -437,5 +513,33 @@ document.addEventListener("DOMContentLoaded", function () {
         refreshNotifications,
         30000
     );
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const releaseNotesButton =
+        document.getElementById("releaseNotesButton");
+    const releaseNotesDialog =
+        document.getElementById("releaseNotesDialog");
+    const releaseNotesClose =
+        document.getElementById("releaseNotesClose");
+
+    if (!releaseNotesButton || !releaseNotesDialog || !releaseNotesClose) {
+        return;
+    }
+
+    releaseNotesButton.addEventListener("click", function () {
+        releaseNotesDialog.showModal();
+    });
+
+    releaseNotesClose.addEventListener("click", function () {
+        releaseNotesDialog.close();
+    });
+
+    releaseNotesDialog.addEventListener("click", function (event) {
+        if (event.target === releaseNotesDialog) {
+            releaseNotesDialog.close();
+        }
+    });
 });
 </script>

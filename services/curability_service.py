@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from models.curability import CurabilityPrep, CurabilityTest
+from services.limit_processing_service import get_limit_processing_service
 
 class CurabilityService:
     def __init__(self, repository):
@@ -117,6 +118,21 @@ class CurabilityService:
             results.append(result)
 
         self.repository.add_results(results)
+
+        for result in results:
+            get_limit_processing_service().process_test(
+                sample_id=int(result.sample_id),
+                test_key="curability",
+                results={
+                    "day_1": result.day_1,
+                    "day_7": result.day_7
+                },
+                test_stage=(
+                    "after_storage"
+                    if result.afterstorage_id is not None
+                    else "initial"
+                )
+            )
 
     def get_prep_overview(self):
         samples = self.get_samples_for_prep()

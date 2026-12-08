@@ -1,0 +1,93 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+
+<link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/limit_exceedances.css') }}"
+>
+
+<div class="limit-exceedances-page">
+
+    <div class="limit-exceedances-header">
+
+        <h1>Limietoverschrijdingen</h1>
+
+        <p>
+            Overzicht van batches met meetresultaten
+            buiten de ingestelde productlimieten.
+        </p>
+
+    </div>
+
+
+    {% if batch_breaches %}
+
+    <div class="limit-exceedances-table-wrapper">
+
+        <table class="limit-exceedances-table">
+
+            <thead>
+                <tr>
+                    <th>Batchnummer</th>
+                    <th>Product</th>
+                    <th>Geregistreerde limietoverschrijdingen</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for batch in batch_breaches %}
+
+                <tr>
+
+                    <td>
+                        <strong>
+                            {{ batch.batch_nr }}
+                        </strong>
+                    </td>
+
+                    <td>
+                        {{ batch.product_name }}
+                    </td>
+
+                    <td class="limit-breach-list">
+                        <ul>
+                            {% for breach in batch.breaches %}
+                            <li>
+                                <strong>{{ breach.test_label }} — {{ breach.field_label }}</strong>
+                                ({{ breach.stage_label }}):
+                                <span class="limit-measured-value">{{ breach.measured_value }}</span>;
+                                minimum {{ breach.min_value if breach.min_value is not none else "—" }},
+                                maximum {{ breach.max_value if breach.max_value is not none else "—" }};
+                                {{ breach.deviation }}
+                                <small>{{ breach.detected_at.strftime('%d-%m-%Y %H:%M') }}</small>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% else %}
+    <div class="limit-exceedances-empty">
+
+        <h3>Geen geregistreerde limietoverschrijdingen</h3>
+        <p>
+            Er zijn momenteel geen geregistreerde meetresultaten buiten de ingestelde limieten.
+        </p>
+
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}

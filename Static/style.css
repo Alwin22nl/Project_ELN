@@ -115,6 +115,63 @@ body {
     margin-top: auto;
 }
 
+.sidebar-version {
+    display: block;
+    width: auto;
+    margin: 8px 0 0 auto;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #9ca3af;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.sidebar-version:hover,
+.sidebar-version:focus-visible {
+    color: white;
+    text-decoration: underline;
+}
+
+.release-notes-dialog {
+    width: min(460px, calc(100% - 40px));
+    max-height: calc(100vh - 60px);
+    padding: 24px;
+    border: 0;
+    border-radius: 10px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+
+.release-notes-dialog::backdrop {
+    background: rgba(17, 24, 39, 0.6);
+}
+
+.release-notes-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.release-notes-header h2 {
+    margin-top: 0;
+}
+
+.release-notes-close {
+    width: auto;
+    margin: 0;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.release-notes-dialog li {
+    margin-bottom: 10px;
+}
+
 /* =========================
     LOGIN PAGE
     ========================= */
@@ -671,6 +728,49 @@ body {
     width: 100%;
     padding: 0;
     overflow-y: auto;
+}
+
+.notification-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #374151;
+}
+
+.notification-content {
+    flex: 1;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.notification-title {
+    margin-bottom: 4px;
+    color: white;
+    font-weight: 600;
+}
+
+.notification-message {
+    color: #d1d5db;
+    font-size: 13px;
+}
+
+.notification-dismiss {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 5px 8px;
+    color: white;
+    background: #374151;
+    border: 1px solid #6b7280;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.notification-dismiss:hover {
+    background: #4b5563;
 }
 
 /* When there are no notifications */

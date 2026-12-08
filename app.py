@@ -18,6 +18,8 @@ from routes.overview import overview_bp
 from routes.batch_search import batch_search_bp
 from routes.change_request import change_request_bp
 from routes.notifications import notification_bp
+from routes.limits import limits_bp
+from routes.limit_flags import limit_flags_bp
 
 # importing Test Routes
 from routes.tests import test_bp
@@ -50,6 +52,8 @@ app.register_blueprint(overview_bp)
 app.register_blueprint(batch_search_bp)
 app.register_blueprint(change_request_bp)
 app.register_blueprint(notification_bp)
+app.register_blueprint(limits_bp)
+app.register_blueprint(limit_flags_bp)
 
 # test routes
 app.register_blueprint(test_bp)

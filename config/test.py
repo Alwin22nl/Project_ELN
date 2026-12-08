@@ -315,5 +315,13 @@ NOTIFICATION_CONFIG = {
             "resultaat buiten de limieten."
         ),
         "link": "/quality/limit-triggers"
+    },
+    
+    "limit_exceeded": {
+        "title": "Limietoverschrijdingen",
+        "message": (
+            "Een batch heeft meetresultaten buiten de ingestelde limieten."
+        ),
+        "link": "/limits/exceedances"
     }
 }

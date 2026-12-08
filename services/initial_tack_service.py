@@ -1,4 +1,5 @@
 from models.initial_tack import InitialTackResult
+from services.limit_processing_service import get_limit_processing_service
 
 class InitialTackService:
     def __init__(self, repository):
@@ -21,6 +22,11 @@ class InitialTackService:
         )
         initial_tack = result.calculate_initial_tack()
         self.repository.add_result(result, initial_tack)
+        get_limit_processing_service().process_test(
+            sample_id=sample_id,
+            test_key="initial_tack",
+            results={"initial_tack": initial_tack}
+        )
 
     def get_overview(self):
         samples = self.get_available_samples()
