@@ -228,20 +228,6 @@
                                 </div>
                             </div>
                         {% endif %}
-                        <button
-                            type="button"
-                            class="topbar-icon-button"
-                            id="topbarHelpButton"
-                            title="Release notes"
-                            aria-label="Release notes"
-                            aria-haspopup="dialog"
-                            aria-controls="releaseNotesDialog"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="9"/>
-                                <path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.2-2.3 1.3-2.3 3M12 17h.01"/>
-                            </svg>
-                        </button>
                     </div>
                 </header>
                 <main class="content">
@@ -552,8 +538,6 @@ document.addEventListener("DOMContentLoaded", function () {
 document.addEventListener("DOMContentLoaded", function () {
     const releaseNotesButton =
         document.getElementById("releaseNotesButton");
-    const topbarHelpButton =
-        document.getElementById("topbarHelpButton");
     const releaseNotesDialog =
         document.getElementById("releaseNotesDialog");
     const releaseNotesClose =
@@ -569,10 +553,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (releaseNotesButton) {
         releaseNotesButton.addEventListener("click", openReleaseNotes);
-    }
-
-    if (topbarHelpButton) {
-        topbarHelpButton.addEventListener("click", openReleaseNotes);
     }
 
     releaseNotesClose.addEventListener("click", function () {
