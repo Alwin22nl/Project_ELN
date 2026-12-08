@@ -140,8 +140,40 @@
                             </div>
                         </div>
                     {% endif %}
+                    <button
+                        type="button"
+                        class="sidebar-version"
+                        id="releaseNotesButton"
+                        aria-haspopup="dialog"
+                        aria-controls="releaseNotesDialog"
+                    >
+                        v0.9.1
+                    </button>
                 </div>
             </nav>
+            <dialog
+                class="release-notes-dialog"
+                id="releaseNotesDialog"
+                aria-labelledby="releaseNotesTitle"
+            >
+                <div class="release-notes-header">
+                    <h2 id="releaseNotesTitle">Release notes — v0.9.1</h2>
+                    <button
+                        type="button"
+                        class="release-notes-close"
+                        id="releaseNotesClose"
+                        aria-label="Sluiten"
+                    >
+                        ×
+                    </button>
+                </div>
+                <ul>
+                    <li>Batchselectie over meerdere producttypen in test- en voorbereidingsschermen.</li>
+                    <li>Meerdere batches tegelijk in en uit de oven plaatsen, met een gedeelde optionele opmerking.</li>
+                    <li>Limietmeldingen per batch gebundeld en verwijderbaar vanuit het meldingscentrum.</li>
+                    <li>Versie beheer zichtbaar en laatste release notes toegevoegd</li>
+                </ul>
+            </dialog>
                 </header>
                 <main class="content">
                     <div class="page">
@@ -476,5 +508,33 @@ document.addEventListener("DOMContentLoaded", function () {
         refreshNotifications,
         30000
     );
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const releaseNotesButton =
+        document.getElementById("releaseNotesButton");
+    const releaseNotesDialog =
+        document.getElementById("releaseNotesDialog");
+    const releaseNotesClose =
+        document.getElementById("releaseNotesClose");
+
+    if (!releaseNotesButton || !releaseNotesDialog || !releaseNotesClose) {
+        return;
+    }
+
+    releaseNotesButton.addEventListener("click", function () {
+        releaseNotesDialog.showModal();
+    });
+
+    releaseNotesClose.addEventListener("click", function () {
+        releaseNotesDialog.close();
+    });
+
+    releaseNotesDialog.addEventListener("click", function (event) {
+        if (event.target === releaseNotesDialog) {
+            releaseNotesDialog.close();
+        }
+    });
 });
 </script>
