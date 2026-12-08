@@ -595,29 +595,61 @@ class DashboardRepository:
 
         return cursor.fetchall()
 
-    def place_afterstorage(self, sample_id, oven_location):
+    def place_afterstorage_batches(self, sample_ids, oven_location, remark):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
             cursor.execute(
                 """
+                SELECT sample_id
+                FROM samples
+                WHERE sample_id = ANY(%s)
+                AND after_storage_required = TRUE
+                AND prod_date + INTERVAL '7 days' <= NOW()
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM after_storage
+                    WHERE after_storage.sample_id = samples.sample_id
+                )
+                FOR UPDATE OF samples
+                """,
+                (sample_ids,)
+            )
+
+            eligible_sample_ids = {
+                row[0]
+                for row in cursor.fetchall()
+            }
+
+            if len(eligible_sample_ids) != len(sample_ids):
+                raise ValueError(
+                    "Een of meer geselecteerde batches zijn niet meer "
+                    "beschikbaar om in de oven te plaatsen."
+                )
+
+            cursor.execute(
+                """
                 INSERT INTO after_storage
                     (
                         sample_id,
                         placed_in_oven_at,
-                        oven_location
+                        oven_location,
+                        remark
                     )
-                VALUES
-                    (
-                        %s,
-                        NOW(),
-                        %s
-                    )
+                SELECT
+                    sample_id,
+                    NOW(),
+                    %s,
+                    %s
+                FROM samples
+                WHERE sample_id = ANY(%s)
+                ORDER BY sample_id
                 """,
                 (
-                    sample_id,
-                    oven_location
+                    oven_location,
+                    remark,
+                    sample_ids
                 )
             )
 
@@ -631,18 +663,53 @@ class DashboardRepository:
             cursor.close()
             connection.close()
 
-    def remove_afterstorage(self, afterstorage_id):
+    def remove_afterstorage_batches(self, afterstorage_ids, remark):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
             cursor.execute(
-            """
-            UPDATE after_storage
-            SET removed_from_oven = NOW()
-            WHERE afterstorage_id = %s
-            """,
-            (afterstorage_id,)
+                """
+                SELECT afterstorage_id
+                FROM after_storage
+                WHERE afterstorage_id = ANY(%s)
+                AND placed_in_oven_at IS NOT NULL
+                AND removed_from_oven IS NULL
+                AND placed_in_oven_at::date + INTERVAL '28 days' <= NOW()
+                FOR UPDATE
+                """,
+                (afterstorage_ids,)
+            )
+
+            eligible_afterstorage_ids = {
+                row[0]
+                for row in cursor.fetchall()
+            }
+
+            if len(eligible_afterstorage_ids) != len(afterstorage_ids):
+                raise ValueError(
+                    "Een of meer geselecteerde batches zijn niet meer "
+                    "beschikbaar om uit de oven te halen."
+                )
+
+            cursor.execute(
+                """
+                UPDATE after_storage
+                SET removed_from_oven = NOW(),
+                    remark = CASE
+                        WHEN %s IS NULL THEN remark
+                        WHEN remark IS NULL OR remark = '' THEN
+                            'Removal: ' || %s
+                        ELSE remark || E'\\nRemoval: ' || %s
+                    END
+                WHERE afterstorage_id = ANY(%s)
+                """,
+                (
+                    remark,
+                    remark,
+                    remark,
+                    afterstorage_ids
+                )
             )
 
             connection.commit()
@@ -654,46 +721,3 @@ class DashboardRepository:
         finally:
             cursor.close()
             connection.close()
-
-    def afterstorage_place_exists(self, sample_id):
-        connection = get_connection()
-        cursor = get_dict_cursor(connection)
-
-        try:
-            cursor.execute(
-                """
-                SELECT 1
-                FROM after_storage
-                WHERE sample_id = %s
-                LIMIT 1
-                """,
-                (sample_id,)
-            )
-
-            return cursor.fetchone() is not None
-
-        finally:
-            cursor.close()
-            connection.close()
-
-    def afterstorage_remove_exists(self, afterstorage_id):
-        connection = get_connection()
-        cursor = get_dict_cursor(connection)
-
-        try:
-            cursor.execute(
-                """
-                SELECT 1
-                FROM after_storage
-                WHERE afterstorage_id = %s
-                AND removed_from_oven IS NOT NULL
-                LIMIT 1
-                """,
-                (afterstorage_id,)
-            )
-
-            return cursor.fetchone() is not None
-
-        finally: 
-            cursor.close()
-            connection.close()        
