@@ -119,10 +119,10 @@ class CurabilityService:
         self.repository.add_results(results)
 
     def get_prep_overview(self):
-        products = self.repository.get_required_products()
+        samples = self.get_samples_for_prep()
         results = self.repository.get_prep_list()
 
-        return products, results
+        return samples, results
 
     def get_test_overview(self):
         samples = self.repository.get_samples_for_test()
@@ -130,8 +130,8 @@ class CurabilityService:
 
         return samples, results
 
-    def get_samples_for_prep(self, product_id):
-        samples = self.repository.get_samples_for_prep(product_id)
+    def get_samples_for_prep(self):
+        samples = self.repository.get_samples_for_prep()
 
         return [
             {
@@ -150,7 +150,8 @@ class CurabilityService:
             {
                 "sample_id": sample["sample_id"],
                 "afterstorage_id": sample["afterstorage_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]

@@ -104,7 +104,7 @@ class RheologyRepository:
             cursor.close()
             connection.close()        
 
-    def get_available_samples(self, product_id):
+    def get_available_samples(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -114,38 +114,42 @@ class RheologyRepository:
                 SELECT  
                     samples.sample_id,
                     NULL::INTEGER AS afterstorage_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM samples
+                JOIN products
+                    ON products.product_id = samples.product_id
+                JOIN product_test_requirements AS ptr
+                    ON ptr.product_id = products.product_id
                 LEFT JOIN rheology
                     ON rheology.sample_id = samples.sample_id
-                WHERE samples.product_id = %s
+                WHERE ptr.test_type_id = 1
                     AND samples.prod_date <= CURRENT_DATE -7
                     AND MOD(
                         samples.batch_sequence,
-                        (
-                            SELECT frequency
-                            FROM product_test_requirements
-                            WHERE product_id = samples.product_id
-                                AND test_type_id = 1
-                        )   
+                        ptr.frequency
                     ) = 0
                     AND rheology.rheology_id IS NULL
                 UNION ALL
                 SELECT 
                     samples.sample_id,
                     after_storage.afterstorage_id,
-                    samples.batch_nr || ' AS' AS display_name
+                    samples.batch_nr || ' AS' AS display_name,
+                    products.product_name
                 FROM after_storage
                 JOIN samples
                     ON samples.sample_id = after_storage.sample_id
+                JOIN products
+                    ON products.product_id = samples.product_id
+                JOIN product_test_requirements AS ptr
+                    ON ptr.product_id = products.product_id
                 LEFT JOIN rheology
                     ON rheology.afterstorage_id = after_storage.afterstorage_id
-                WHERE samples.product_id = %s
+                WHERE ptr.test_type_id = 1
                     AND after_storage.removed_from_oven IS NOT NULL
                     AND rheology.afterstorage_id IS NULL
-                ORDER BY sample_id
-                """,
-                (product_id, product_id),           
+                ORDER BY product_name, sample_id
+                """
             )
 
             return cursor.fetchall()

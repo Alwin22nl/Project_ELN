@@ -42,21 +42,11 @@ def density():
             url_for("density.density")
         )
     
-    products, results = service.get_overview()
+    samples, results = service.get_overview()
 
     return render_template(
         "tests/density.html",
-        products=products,
+        samples=samples,
         results=results
     )
-
-@density_bp.route("/get_density_samples/<int:product_id>")
-@login_required
-def get_density_samples(product_id):
-
-    samples = service.get_available_samples(product_id)
-
-    return {
-        "samples": samples
-    }
 

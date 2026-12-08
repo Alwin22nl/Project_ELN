@@ -47,11 +47,11 @@ def adhesion_prep():
         return redirect(
             url_for("adhesion.adhesion_prep")
         )
-    products, results = service.get_prep_overview()
+    samples, results = service.get_prep_overview()
 
     return render_template(
         "tests/adhesion/adhesion_prep.html",
-        products=products,
+        samples=samples,
         results=results,
         today=date.today()
     )
@@ -74,28 +74,10 @@ def adhesion_test():
             url_for("adhesion.adhesion_test")
         )
 
-    products, results = service.get_test_overview()
+    samples, results = service.get_test_overview()
 
     return render_template(
         "tests/adhesion/adhesion_test.html",
-        products=products,
+        samples=samples,
         results=results
     )
-
-@adhesion_bp.route("/get_adhesion_prep_samples/<int:product_id>")
-@login_required
-def get_adhesion_prep_sample(product_id):
-    samples = service.get_samples_for_prep(product_id)
-
-    return {
-        "samples": samples
-    }
-
-@adhesion_bp.route("/get_adhesion_test_samples/<int:product_id>")
-@login_required
-def get_adhesion_test_samples(product_id):
-    samples = service.get_samples_for_test(product_id)
-
-    return {
-        "samples": samples
-    }

@@ -46,11 +46,11 @@ def epdm_adhesion_prep():
         return redirect(
             url_for("epdm_adhesion.epdm_adhesion_prep")
         )
-    products, results = service.get_prep_overview()
+    samples, results = service.get_prep_overview()
 
     return render_template(
         "tests/epdm_adhesion/epdm_adhesion_prep.html",
-        products=products,
+        samples=samples,
         results=results,
         today=date.today()
     )
@@ -73,28 +73,10 @@ def epdm_adhesion_test():
             url_for("epdm_adhesion.epdm_adhesion_test")
         )
     
-    products, results = service.get_test_overview()
+    samples, results = service.get_test_overview()
 
     return render_template(
         "tests/epdm_adhesion/epdm_adhesion_test.html",
-        products=products,
+        samples=samples,
         results=results
     )
-
-@epdm_adhesion_bp.route("/get_epdm_adhesion_prep_samples/<int:product_id>")
-@login_required
-def get_epdm_adhesion_prep_sample(product_id):
-    samples = service.get_samples_for_prep(product_id)
-
-    return {
-        "samples": samples
-    }
-
-@epdm_adhesion_bp.route("/get_epdm_adhesion_test_samples/<int:product_id>")
-@login_required
-def get_epdm_adhesion_test_sample(product_id):
-    samples = service.get_samples_for_test(product_id)
-
-    return {
-        "samples": samples
-    }

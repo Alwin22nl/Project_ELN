@@ -43,10 +43,10 @@ class ShoreAService:
         return len(results)
 
     def get_test_overview(self):
-        products = self.repository.get_required_products()
+        samples = self.get_samples_for_test()
         results = self.repository.get_latest_results()
 
-        return products, results
+        return samples, results
 
     def get_prep_overview(self):
         samples = self.get_samples_for_prep()
@@ -92,13 +92,14 @@ class ShoreAService:
         except (KeyError, TypeError, ValueError):
             raise ValueError("Voer een geldige datum en tijd in.")
 
-    def get_samples_for_test(self, product_id):
-        samples = self.repository.get_samples_for_test(product_id)
+    def get_samples_for_test(self):
+        samples = self.repository.get_samples_for_test()
 
         return [
             {
                 "sample_id": sample["sample_id"],
-                "display_name": sample["display_name"]
+                "display_name": sample["display_name"],
+                "product_name": sample["product_name"]
             }
             for sample in samples
         ]  

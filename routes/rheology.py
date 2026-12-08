@@ -40,20 +40,10 @@ def rheology():
         return redirect(
             url_for("rheology.rheology")
         )
-    products, results = service.get_overview()
+    samples, results = service.get_overview()
 
     return render_template(
         "tests/rheology.html",
-        products=products,
+        samples=samples,
         results=results
     )
-
-@rheology_bp.route("/get_rheology_samples/<int:product_id>")
-@login_required
-def get_rheology_samples(product_id):
-
-    samples = service.get_available_samples(product_id)
-
-    return {
-        "samples": samples
-    }

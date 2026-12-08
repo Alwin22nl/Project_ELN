@@ -148,7 +148,7 @@ class ShoreARepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_test(self, product_id):
+    def get_samples_for_test(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -157,18 +157,19 @@ class ShoreARepository:
                 """
                 SELECT
                     samples.sample_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM shore_a_preparation AS shore_a_prep
                 JOIN samples
                 ON samples.sample_id = shore_a_prep.sample_id
+                JOIN products
+                ON products.product_id = samples.product_id
                 LEFT JOIN shore_a
                 ON shore_a.sample_id = samples.sample_id
-                WHERE samples.product_id = %s
-                AND shore_a.sample_id IS NULL
+                WHERE shore_a.sample_id IS NULL
                 AND shore_a_prep.prepared_date::date <= CURRENT_DATE - INTERVAL '7 days'
-                ORDER BY samples.product_id, samples.sample_id;
-                """,
-                (product_id,)
+                ORDER BY products.product_name, samples.sample_id;
+                """
             )
 
             return cursor.fetchall()

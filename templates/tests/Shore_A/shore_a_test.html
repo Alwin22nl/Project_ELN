@@ -16,26 +16,14 @@ Zettex ELN
     <div class="left-panel">
         <h1>Shore A Testen</h1>
         <form method="POST">
-            <h3>Selecteer Product</h3>
-            <select id="product_select" name="product_id">
-
-                <option value="">
-                    Selecteer product...
-                </option>
-
-                {% for product in products %}
-                <option value="{{ product.product_id }}">
-                    {{ product.product_name }}
-                </option>
-                {% endfor %}
-
-            </select>
-            <br><br>
             <h3>Selecteer Batch</h3>
             <select id="sample_select" name="sample_id" required>
-                <option>
-                    Selecteer product eerst...
+                <option value="" selected disabled>Selecteer Batch...</option>
+                {% for sample in samples %}
+                <option value="{{ sample.sample_id }}">
+                    {{ sample.display_name }} — {{ sample.product_name }}
                 </option>
+                {% endfor %}
             </select>
 
             <hr>
@@ -101,36 +89,4 @@ Zettex ELN
     </div>
 </div>
 
-<script>
-
-document
-.getElementById("product_select")
-.addEventListener("change", function() {
-
-    let product_id = this.value;
-    let sample_dropdown = document.getElementById("sample_select");
-
-    if (!product_id) {
-        sample_dropdown.innerHTML =
-            "<option>Select product first...</option>";
-        return;
-    }
-
-    sample_dropdown.innerHTML =
-        "<option>Loading...</option>";
-    fetch("/test/get_shore_a_test_samples/" + product_id)
-    .then(response => response.json())
-    .then(data => {
-        sample_dropdown.innerHTML =
-            "<option>Select sample...</option>";
-
-        data.samples.forEach(function(sample) {
-            let option = document.createElement("option");
-            option.value = sample.sample_id;
-            option.text = sample.display_name;
-            sample_dropdown.appendChild(option);
-        });
-    });
-});
-</script>
 {% endblock %}

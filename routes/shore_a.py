@@ -78,11 +78,11 @@ def shore_a_test():
             url_for("shore_a.shore_a_test")
         )
     
-    products, results = service.get_test_overview()
+    samples, results = service.get_test_overview()
 
     return render_template(
         "tests/shore_a/shore_a_test.html",
-        products=products,
+        samples=samples,
         results = results
     )
 
@@ -91,16 +91,6 @@ def shore_a_test():
 @login_required
 def get_shore_a_prep_samples():
     samples = service.get_samples_for_prep()
-
-    return {
-        "samples": samples
-    }
-
-@shore_a_bp.route("/get_shore_a_test_samples/<int:product_id>")
-@login_required
-def get_shore_a_test_samples(product_id):
-
-    samples = service.get_samples_for_test(product_id)
 
     return {
         "samples": samples

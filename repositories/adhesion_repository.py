@@ -92,7 +92,7 @@ class AdhesionRepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_prep(self, product_id):
+    def get_samples_for_prep(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -111,7 +111,6 @@ class AdhesionRepository:
                 LEFT JOIN adhesion_preparation AS adhesion_prep
                 ON adhesion_prep.sample_id = samples.sample_id
                 WHERE product_test_requirements.test_type_id = 6
-                AND samples.product_id = %s
                 AND adhesion_prep.sample_id IS NULL
                 AND samples.prod_date <= CURRENT_DATE - 7
                 AND
@@ -123,9 +122,8 @@ class AdhesionRepository:
                         product_test_requirements.frequency
                     ) = 0
                 )
-                ORDER BY samples.batch_sequence
-                """,
-                (product_id,)
+                ORDER BY products.product_name, samples.batch_sequence
+                """
             )
 
             return cursor.fetchall()
@@ -134,7 +132,7 @@ class AdhesionRepository:
             cursor.close()
             connection.close()
 
-    def get_samples_for_test(self, product_id):
+    def get_samples_for_test(self):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
@@ -143,18 +141,19 @@ class AdhesionRepository:
                 """
                 SELECT
                     samples.sample_id,
-                    samples.batch_nr AS display_name
+                    samples.batch_nr AS display_name,
+                    products.product_name
                 FROM adhesion_preparation AS adhesion_prep
                 JOIN samples
                 ON samples.sample_id = adhesion_prep.sample_id
+                JOIN products
+                ON products.product_id = samples.product_id
                 LEFT JOIN adhesion
                 ON adhesion.sample_id = samples.sample_id
-                WHERE samples.product_id = %s
-                AND adhesion.sample_id IS NULL
+                WHERE adhesion.sample_id IS NULL
                 AND adhesion_prep.prepared_date::date <= CURRENT_DATE - INTERVAL '7 days'
-                ORDER BY samples.sample_id
-                """,
-                (product_id,)
+                ORDER BY products.product_name, samples.sample_id
+                """
             )
 
             return cursor.fetchall()
