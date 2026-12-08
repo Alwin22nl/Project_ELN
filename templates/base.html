@@ -2,7 +2,11 @@
 <html>
 
     <head>
-
+        <link
+            rel="icon"
+            type="image/png"
+            href="{{ url_for('static', filename='Pictures/pictogram.png') }}"
+        >
         <title>
             {% block title %}
             Zettex ELN
@@ -172,6 +176,7 @@
                     <li>Meerdere batches tegelijk in en uit de oven plaatsen, met een gedeelde optionele opmerking.</li>
                     <li>Limietmeldingen per batch gebundeld en verwijderbaar vanuit het meldingscentrum.</li>
                     <li>Versie beheer zichtbaar en laatste release notes toegevoegd</li>
+                    <li>Favicon toegevoegd</li>
                 </ul>
             </dialog>
                 </header>
