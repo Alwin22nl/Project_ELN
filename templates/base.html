@@ -103,7 +103,7 @@
                     <span>Resultaten</span>
                 </a>
                 {% endif%}
-                {% if session.role in ["R&D", "QC", "admin", "SALES", "MANAGEMENT"]%}
+                {% if session.role in ["SALES", "MANAGEMENT"]%}
                 <a
                     class="nav-link {% if request.endpoint == 'batch_search.batch_search' %}active{% endif %}"
                     href="{{ url_for('batch_search.batch_search') }}"
@@ -184,7 +184,7 @@
                             type="search"
                             id="globalSearch"
                             name="batch_nr"
-                            placeholder="Zoeken in ELN..."
+                            placeholder="Batch zoeken in ELN..."
                             aria-label="Zoek een batch"
                         >
                         <kbd>Ctrl + K</kbd>
