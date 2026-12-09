@@ -98,9 +98,9 @@ TEST_CONFIG = {
 
         "fields": {
             "yield_stress": "Yield stress",
-            "vis_at_1": "Viscositeit @ 1",
-            "vis_at_5": "Viscositeit @ 5",
             "vis_at_10": "Viscositeit @ 10",
+            "vis_at_5": "Viscositeit @ 5",
+            "vis_at_1": "Viscositeit @ 1",
             "humidity": "Luchtvochtigheid"
         }
     },
