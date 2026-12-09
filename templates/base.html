@@ -247,6 +247,7 @@
             </nav>
             <div class="app-main">
                 <header class="topbar">
+                    {% if session.role in ["R&D", "QC", "admin"] %}
                     <form
                         class="global-search"
                         method="POST"
@@ -302,6 +303,7 @@
                             </div>
                         {% endif %}
                     </div>
+                    {% endif %}
                 </header>
                 <main class="content">
                     <div class="page">
