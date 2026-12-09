@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html>
+<html data-sidebar-theme-user="{{ session.get('user_id', '') }}">
 
     <head>
         <link
             rel="icon"
-            type="image/png"
-            href="{{ url_for('static', filename='Pictures/pictogram.png') }}"
+            type="image/svg+xml"
+            sizes="any"
+            href="{{ url_for('static', filename='Pictures/pictogram.svg') }}"
         >
         <title>
             {% block title %}
@@ -15,25 +16,85 @@
 
         <link rel="stylesheet" 
             href="{{ url_for('static', filename='style.css') }}">
+        <script>
+            (function () {
+                const userId =
+                    document.documentElement.dataset.sidebarThemeUser;
+                if (!userId) {
+                    return;
+                }
+
+                try {
+                    const savedTheme = localStorage.getItem(
+                        `eln-sidebar-theme:${userId}`
+                    );
+                    if (
+                        ["pink", "green", "yellow"].includes(savedTheme)
+                    ) {
+                        document.documentElement.dataset.sidebarTheme =
+                            savedTheme;
+                    }
+                } catch (error) {
+                    console.error(
+                        "Sidebarkleurvoorkeur kon niet worden geladen:",
+                        error
+                    );
+                }
+            })();
+        </script>
 
     </head>
 
     <body>
         <div class="layout">
             <nav class="sidebar">
-                <h2>Zettex ELN</h2>
+                <a class="brand" href="{{ url_for('dashboard.dashboard') }}">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg viewBox="0 0 32 32">
+                            <path d="M5 23V5h22v18M5 23h5m12 0h5M5 23l-3 4h28l-3-4M12 27h8" />
+                            <path d="M13 2h6m-5 0v9L7.8 22.2a2 2 0 0 0 1.7 3h13a2 2 0 0 0 1.7-3L17 11V2" />
+                            <path d="M10 20h12" />
+                        </svg>
+                    </span>
+                    <span>Zettex <strong>ELN</strong></span>
+                </a>
                 {% if session.role in ["R&D", "QC", "admin"] %}
-                <a href="{{ url_for('dashboard.dashboard')}}">Dashboard</a>
-                <a href="{{ url_for('sample.sample') }}">Batches</a>
-                <a href="{{ url_for('tests.tests')}}">Testen</a>
-                <a href="{{ url_for('product.products')}}">Producten</a>
+                <a
+                    class="nav-link {% if request.endpoint == 'dashboard.dashboard' %}active{% endif %}"
+                    href="{{ url_for('dashboard.dashboard')}}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+                    <span>Dashboard</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'sample.sample' %}active{% endif %}"
+                    href="{{ url_for('sample.sample') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
+                    <span>Batches</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'tests.tests' or request.endpoint in ['rheology.rheology', 'skinformation.skinformation', 'initial_tack.initial_tack', 'density.density', 'shore_a.shore_a_test', 'adhesion.adhesion_test', 'epdm_adhesion.epdm_adhesion_test', 'curability.curability_test', 'tensile.tensile_test'] %}active{% endif %}"
+                    href="{{ url_for('tests.tests')}}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/></svg>
+                    <span>Testen</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'product.products' %}active{% endif %}"
+                    href="{{ url_for('product.products')}}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>
+                    <span>Producten</span>
+                </a>
                 <div class="nav-dropdown">
                     <button
                         type="button"
-                        class="nav-dropdown-button"
+                        class="nav-dropdown-button nav-link {% if request.endpoint and request.endpoint.startswith('change_request.') %}active{% endif %}"
                         id="changeRequestMenuButton"
                     >
-                        Wijzigingen
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15m0 0-4-4m4 4-4 4M20 17H5m0 0 4 4m-4-4 4-4"/></svg>
+                        <span>Wijzigingen</span>
                         <span class="nav-dropdown-arrow">▼</span>
                     </button>
                     <div
@@ -53,96 +114,125 @@
                 </div>
                 {% endif %}
                 {% if session.role in ["R&D", "QC", "admin", "MANAGEMENT"]%}
-                <a href="{{ url_for('limit_flags.exceedances') }}">Limietoverschrijdingen</a>
-                <a href="{{ url_for('overview.overview_page') }}">Resultaten</a>
+                <a
+                    class="nav-link {% if request.endpoint == 'limit_flags.exceedances' %}active{% endif %}"
+                    href="{{ url_for('limit_flags.exceedances') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v5m0 3h.01"/></svg>
+                    <span>Uitschieters</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'overview.overview_page' %}active{% endif %}"
+                    href="{{ url_for('overview.overview_page') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m5 10V5m6 14v-7m5 7V3"/></svg>
+                    <span>Resultaten</span>
+                </a>
                 {% endif%}
-                {% if session.role in ["R&D", "QC", "admin", "SALES", "MANAGEMENT"]%}
-                <a href="{{ url_for('batch_search.batch_search') }}">Batch Zoeken</a>
+                {% if session.role in ["SALES", "MANAGEMENT"]%}
+                <a
+                    class="nav-link {% if request.endpoint == 'batch_search.batch_search' %}active{% endif %}"
+                    href="{{ url_for('batch_search.batch_search') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    <span>Batch Zoeken</span>
+                </a>
                 {% endif %}
                 {% if session.role == "admin" %}
-                <a href="{{ url_for('admin.audit_logs_admin') }}">Correction Logs</a>
-                <a href="{{ url_for('admin.admin_page') }}">Administration</a>
-                <a href="{{ url_for('limits.manage_limits') }}">Productlimieten</a>
+                <a
+                    class="nav-link {% if request.endpoint == 'admin.audit_logs_admin' %}active{% endif %}"
+                    href="{{ url_for('admin.audit_logs_admin') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg>
+                    <span>Correction Logs</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'admin.admin_page' %}active{% endif %}"
+                    href="{{ url_for('admin.admin_page') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.8z"/></svg>
+                    <span>Administration</span>
+                </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'limits.manage_limits' %}active{% endif %}"
+                    href="{{ url_for('limits.manage_limits') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg>
+                    <span>Productlimieten</span>
+                </a>
                 {% endif %}
                 <div class="sidebar-bottom">
                     {% if session.get("user_id") %}
-                        <div class="sidebar-user">
-                            <!-- Popup panel -->
-                            <div
-                                id="notificationPanel"
-                                class="notification-panel"
-                                aria-hidden="true"
-                            >
-                                <div class="notification-panel-header">
-                                    Meldingen
-                                </div>
-                                <div
-                                    id="notificationList"
-                                    class="notification-list"
-                                >
-                                    <div class="notification-empty">
-                                        Geen meldingen
-                                    </div>
-                                </div>
-
-                                <!-- User section inside popup -->
-                                <div class="notification-user-section">
-
-                                    <div class="sidebar-user-name">
-                                        {{ session["name"] }}
-                                    </div>
-                                    <a
-                                        class="logout-link"
-                                        href="{{ url_for('authentication.logout') }}"
-                                    >
-                                        Uitloggen
-                                    </a>
-                                </div>
-                            </div>
-                            <!-- Avatar stays visible -->
-                            <div class="avatar-wrapper">
-                                <div
-                                    id="userAvatar"
-                                    class="sidebar-avatar"
-                                    title="{{ session['name'] }}"
-                                    role="button"
-                                    tabindex="0"
-                                >
+                        <details class="sidebar-user-menu">
+                            <summary class="sidebar-user">
+                                <span class="sidebar-avatar" aria-hidden="true">
                                     {% set _parts = session['name'].split()
                                     if session.get('name') else [] %}
-
                                     {% if _parts|length >= 2 %}
                                         {{ (_parts[0][0] + _parts[1][0])|upper }}
-
                                     {% elif _parts|length == 1 %}
                                         {{ _parts[0][0:2]|upper }}
-
                                     {% endif %}
-                                </div>
+                                </span>
+                                <span class="sidebar-user-name">{{ session["name"] }}</span>
+                                <svg class="sidebar-user-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
+                            </summary>
+                            <div class="sidebar-user-popover">
                                 <div
-                                    id="changeRequestBell"
-                                    class="avatar-notification notification-hidden"
-                                    title="Meldingen"
-                                    role="button"
-                                    tabindex="0"
+                                    class="sidebar-theme-picker"
+                                    role="group"
+                                    aria-label="Kleurenschema zijbalk"
                                 >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        aria-hidden="true"
+                                    <span class="sidebar-theme-picker-title">
+                                        Kleurenschema zijbalk
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="blue"
+                                        aria-pressed="true"
                                     >
-                                        <path
-                                            d="
-                                                M18 8a6 6 0 0 0-12 0
-                                                c0 7-3 7-3 9h18
-                                                c0-2-3-2-3-9
-                                                M13.73 21
-                                                a2 2 0 0 1-3.46 0
-                                            "
-                                        />
-                                    </svg>
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-blue" aria-hidden="true"></span>
+                                        Blauw
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="pink"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-pink" aria-hidden="true"></span>
+                                        Roze
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="green"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-green" aria-hidden="true"></span>
+                                        Groen
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="yellow"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-yellow" aria-hidden="true"></span>
+                                        Geel
+                                    </button>
                                 </div>
+                                <a
+                                    class="sidebar-logout"
+                                    href="{{ url_for('authentication.logout') }}"
+                                >
+                                    Uitloggen
+                                </a>
                             </div>
-                        </div>
+                        </details>
                     {% endif %}
                     <button
                         type="button"
@@ -151,34 +241,67 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.9.1
+                        v0.10.0
                     </button>
                 </div>
             </nav>
-            <dialog
-                class="release-notes-dialog"
-                id="releaseNotesDialog"
-                aria-labelledby="releaseNotesTitle"
-            >
-                <div class="release-notes-header">
-                    <h2 id="releaseNotesTitle">Release notes — v0.9.1</h2>
-                    <button
-                        type="button"
-                        class="release-notes-close"
-                        id="releaseNotesClose"
-                        aria-label="Sluiten"
+            <div class="app-main">
+                <header class="topbar">
+                    <form
+                        class="global-search"
+                        method="POST"
+                        action="{{ url_for('batch_search.batch_search') }}"
                     >
-                        ×
-                    </button>
-                </div>
-                <ul>
-                    <li>Batchselectie over meerdere producttypen in test- en voorbereidingsschermen.</li>
-                    <li>Meerdere batches tegelijk in en uit de oven plaatsen, met een gedeelde optionele opmerking.</li>
-                    <li>Limietmeldingen per batch gebundeld en verwijderbaar vanuit het meldingscentrum.</li>
-                    <li>Versie beheer zichtbaar en laatste release notes toegevoegd</li>
-                    <li>Favicon toegevoegd</li>
-                </ul>
-            </dialog>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                        <input
+                            type="search"
+                            id="globalSearch"
+                            name="batch_nr"
+                            placeholder="Batch zoeken in ELN..."
+                            aria-label="Zoek een batch"
+                        >
+                        <kbd>Ctrl + K</kbd>
+                    </form>
+                    <div class="topbar-actions">
+                        {% if session.get("user_id") %}
+                            <div class="topbar-notifications">
+                                <button
+                                    type="button"
+                                    id="changeRequestBell"
+                                    class="topbar-icon-button"
+                                    title="Meldingen"
+                                    aria-label="Meldingen"
+                                    aria-expanded="false"
+                                    aria-controls="notificationPanel"
+                                >
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>
+                                    </svg>
+                                    <span
+                                        id="notificationIndicator"
+                                        class="notification-indicator notification-hidden"
+                                    ></span>
+                                </button>
+                                <div
+                                    id="notificationPanel"
+                                    class="notification-panel"
+                                    aria-hidden="true"
+                                >
+                                    <div class="notification-panel-header">
+                                        Meldingen
+                                    </div>
+                                    <div
+                                        id="notificationList"
+                                        class="notification-list"
+                                    >
+                                        <div class="notification-empty">
+                                            Geen meldingen
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
                 </header>
                 <main class="content">
                     <div class="page">
@@ -188,8 +311,33 @@
             </div>
         </div>
 
-    </body>
-
+        <dialog
+            class="release-notes-dialog"
+            id="releaseNotesDialog"
+            aria-labelledby="releaseNotesTitle"
+        >
+            <div class="release-notes-header">
+                <h2 id="releaseNotesTitle">Release notes — v0.10.0</h2>
+                <button
+                    type="button"
+                    class="release-notes-close"
+                    id="releaseNotesClose"
+                    aria-label="Sluiten"
+                    >
+                    ×
+                </button>
+            </div>
+            <ul>
+                <li>Complete modernization of the ELN interface.</li>
+                <li>Redesigned sidebar and navigation.</li>
+                <li>Updated dashboard layout and styling.</li>
+                <li>Improved tables, forms, and buttons.</li>
+                <li>More consistent visual design across pages.</li>
+                <li>Added Foldable dashboard cards</li>
+                <li>Added personalised colour schemes</li>
+                <li>changed Limietoverschrijdingen to Uitschieters</li>
+            </ul>
+        </dialog>
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
         <div class="flash-container">
@@ -201,8 +349,6 @@
         </div>
     {% endif %}
 {% endwith %}
-
-</html>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 
@@ -234,21 +380,13 @@ document.addEventListener("DOMContentLoaded", function () {
         );
     }
 
-    if (
-        dropdown
-        && !dropdown.contains(event.target)
-    ) {
-        dropdown.classList.remove("open");
-    }
-
-    const avatar =
-        document.getElementById("userAvatar");
-
     const bell =
         document.getElementById("changeRequestBell");
 
     const panel =
         document.getElementById("notificationPanel");
+    const indicator =
+        document.getElementById("notificationIndicator");
 
 
     function toggleNotificationPanel(event) {
@@ -268,10 +406,13 @@ document.addEventListener("DOMContentLoaded", function () {
             "aria-hidden",
             isOpen ? "false" : "true"
         );
+        if (bell) {
+            bell.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        }
 
         if (isOpen) {
             markNotificationsRead();
-        };
+        }
     }
 
     async function markNotificationsRead() {
@@ -287,10 +428,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
 
-            if (bell) {
-                bell.classList.add(
-                    "notifications_hidden"
-                );
+            if (indicator) {
+                indicator.classList.add("notification-hidden");
             }
         } catch (error) {
             console.error(
@@ -300,55 +439,8 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
-    if (avatar) {
-
-        avatar.addEventListener(
-            "click",
-            toggleNotificationPanel
-        );
-
-        avatar.addEventListener(
-            "keydown",
-            function (event) {
-
-                if (
-                    event.key === "Enter"
-                    || event.key === " "
-                ) {
-                    event.preventDefault();
-
-                    toggleNotificationPanel(
-                        event
-                    );
-                }
-            }
-        );
-    }
-
-
     if (bell) {
-
-        bell.addEventListener(
-            "click",
-            toggleNotificationPanel
-        );
-
-        bell.addEventListener(
-            "keydown",
-            function (event) {
-
-                if (
-                    event.key === "Enter"
-                    || event.key === " "
-                ) {
-                    event.preventDefault();
-
-                    toggleNotificationPanel(
-                        event
-                    );
-                }
-            }
-        );
+        bell.addEventListener("click", toggleNotificationPanel);
     }
     document.addEventListener(
         "click",
@@ -358,11 +450,13 @@ document.addEventListener("DOMContentLoaded", function () {
             if (
                 panel
                 && panel.classList.contains("open")
-                && (!avatar || !avatar.contains(event.target))
                 && (!bell || !bell.contains(event.target))
                 && !panel.contains(event.target)
             ) {
                 panel.classList.remove("open");
+                if (bell) {
+                    bell.setAttribute("aria-expanded", "false");
+                }
 
                 panel.setAttribute(
                     "aria-hidden",
@@ -401,19 +495,13 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             const data = await response.json();
-            const notificationBell =
-                document.getElementById(
-                    "changeRequestBell"
-                );
-
+            const notificationIndicator =
+                document.getElementById("notificationIndicator");
             const list =
-                document.getElementById(
-                    "notificationList"
-                );
+                document.getElementById("notificationList");
 
-            if (notificationBell) {
-
-                notificationBell.classList.toggle(
+            if (notificationIndicator) {
+                notificationIndicator.classList.toggle(
                     "notification-hidden",
                     !data.has_unread
                 );
@@ -517,6 +605,58 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const themeOptions = document.querySelectorAll(
+        "[data-sidebar-theme-option]"
+    );
+    const themeUserId =
+        document.documentElement.dataset.sidebarThemeUser;
+    const themeStorageKey =
+        `eln-sidebar-theme:${themeUserId}`;
+
+    if (themeOptions.length && themeUserId) {
+        function applySidebarTheme(theme) {
+            const availableThemes = ["pink", "green", "yellow"];
+            const selectedTheme =
+                availableThemes.includes(theme) ? theme : "blue";
+
+            if (selectedTheme !== "blue") {
+                document.documentElement.dataset.sidebarTheme =
+                    selectedTheme;
+            } else {
+                delete document.documentElement.dataset.sidebarTheme;
+            }
+
+            themeOptions.forEach(function (option) {
+                option.setAttribute(
+                    "aria-pressed",
+                    String(
+                        option.dataset.sidebarThemeOption === selectedTheme
+                    )
+                );
+            });
+        }
+
+        applySidebarTheme(
+            document.documentElement.dataset.sidebarTheme || "blue"
+        );
+
+        themeOptions.forEach(function (option) {
+            option.addEventListener("click", function () {
+                const theme = option.dataset.sidebarThemeOption;
+                applySidebarTheme(theme);
+
+                try {
+                    localStorage.setItem(themeStorageKey, theme);
+                } catch (error) {
+                    console.error(
+                        "Sidebarkleurvoorkeur kon niet worden opgeslagen:",
+                        error
+                    );
+                }
+            });
+        });
+    }
+
     const releaseNotesButton =
         document.getElementById("releaseNotesButton");
     const releaseNotesDialog =
@@ -524,13 +664,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const releaseNotesClose =
         document.getElementById("releaseNotesClose");
 
-    if (!releaseNotesButton || !releaseNotesDialog || !releaseNotesClose) {
+    if (!releaseNotesDialog || !releaseNotesClose) {
         return;
     }
 
-    releaseNotesButton.addEventListener("click", function () {
+    function openReleaseNotes() {
         releaseNotesDialog.showModal();
-    });
+    }
+
+    if (releaseNotesButton) {
+        releaseNotesButton.addEventListener("click", openReleaseNotes);
+    }
 
     releaseNotesClose.addEventListener("click", function () {
         releaseNotesDialog.close();
@@ -541,5 +685,18 @@ document.addEventListener("DOMContentLoaded", function () {
             releaseNotesDialog.close();
         }
     });
+
+    const globalSearch = document.getElementById("globalSearch");
+    document.addEventListener("keydown", function (event) {
+        if (
+            (event.ctrlKey || event.metaKey)
+            && event.key.toLowerCase() === "k"
+            && globalSearch
+        ) {
+            event.preventDefault();
+            globalSearch.focus();
+        }
+    });
 });
 </script>
+</html>

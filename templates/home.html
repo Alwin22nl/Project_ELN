@@ -6,15 +6,38 @@ Zettex ELN
 
 {% block content %}
 
-<h1>ELN Dashboard</h1>
+{% macro dashboard_card_toggle() %}
+<button
+    type="button"
+    class="dashboard-card-toggle"
+    data-dashboard-card-toggle
+    aria-expanded="true"
+    aria-label="Kaart inklappen"
+    title="Kaart inklappen"
+>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+    </svg>
+</button>
+{% endmacro %}
 
-<h3>Welkom {{ session["name"] }}!</h3> 
-<p>Hieronder alle openstaande taken</p>
+<div class="dashboard-welcome">
+    <h1>ELN Dashboard</h1>
+    <h3>Welkom {{ session["name"] }}!</h3>
+    <p>Hieronder alle openstaande taken.</p>
+</div>
 
 {% if curability_schedule %}
 <div class="dashboard-card full-width">
-    <a href="{{ url_for('curability.curability_prep') }}"><h2>Uitharding in diepte agenda</h2></a>
-    <br>
+    <div class="dashboard-card-header">
+        <h2>
+            <span class="dashboard-heading-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            </span>
+            <a href="{{ url_for('curability.curability_prep') }}">Uitharding in diepte agenda</a>
+        </h2>
+        {{ dashboard_card_toggle() }}
+    </div>
     <table class="task-table">
         <thead>
             <tr>
@@ -71,72 +94,113 @@ Zettex ELN
     | list
 %}
 <div class="dashboard-card full-width">
-    <h2>After Storage Schedule</h2>
-    <br>
+    <div class="dashboard-card-header">
+        <h2>
+            <span class="dashboard-heading-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
+            </span>
+            After Storage Schedule
+        </h2>
+        {{ dashboard_card_toggle() }}
+    </div>
     {% if batches_to_place %}
-        <h3>In de oven plaatsen</h3>
+        <section class="afterstorage-action-section">
+        <h3 class="afterstorage-section-title">
+            <span aria-hidden="true">♨</span>
+            In de oven plaatsen
+        </h3>
         <form method="POST"
               action="{{ url_for('dashboard.place_afterstorage') }}">
             <fieldset>
-                <legend>Selecteer één of meer batches</legend>
-                {% for row in batches_to_place %}
-                    <label class="checkbox-label">
-                        <input
-                            type="checkbox"
-                            name="sample_id[]"
-                            value="{{ row.sample_id }}"
-                        >
-                        {{ row.batch_nr }} — {{ row.product_name }}
-                        ({{ row.due_date.strftime('%d-%m-%Y') }})
-                    </label>
-                {% endfor %}
+                <div class="afterstorage-selection-tools">
+                    <p>Selecteer één of meer batches</p>
+                    <div class="selection-tool-buttons">
+                        <button type="button" data-select-all="placeBatchList">Alles selecteren</button>
+                        <button type="button" data-clear-selection="placeBatchList">Selectie wissen</button>
+                    </div>
+                </div>
+                <div class="afterstorage-batch-list" id="placeBatchList">
+                    {% for row in batches_to_place %}
+                        <label class="checkbox-label">
+                            <input
+                                type="checkbox"
+                                name="sample_id[]"
+                                value="{{ row.sample_id }}"
+                            >
+                            <span>
+                                {{ row.batch_nr }} — {{ row.product_name }}
+                                <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
             </fieldset>
-            <label for="afterstorage_oven_location">Oven locatie</label>
-            <input
-                type="text"
-                id="afterstorage_oven_location"
-                name="oven_location"
-            >
-            <label for="afterstorage_place_remark">Opmerking (optioneel)</label>
-            <textarea
-                id="afterstorage_place_remark"
-                name="remark"
-                class="remark-input"
-            ></textarea>
-            <button type="submit">
+            <div class="afterstorage-form-fields">
+                <label for="afterstorage_oven_location">Oven locatie</label>
+                <input
+                    type="text"
+                    id="afterstorage_oven_location"
+                    name="oven_location"
+                >
+                <label for="afterstorage_place_remark">Opmerking (optioneel)</label>
+                <textarea
+                    id="afterstorage_place_remark"
+                    name="remark"
+                    class="remark-input"
+                ></textarea>
+            </div>
+            <button type="submit" class="afterstorage-action-button">
                 Geselecteerde batches in de oven plaatsen
             </button>
         </form>
+        </section>
     {% endif %}
 
     {% if batches_to_remove %}
-        <h3>Uit de oven halen</h3>
+        <section class="afterstorage-action-section">
+        <h3 class="afterstorage-section-title">
+            <span aria-hidden="true">♨</span>
+            Uit de oven halen
+        </h3>
         <form method="POST"
               action="{{ url_for('dashboard.remove_afterstorage') }}">
             <fieldset>
-                <legend>Selecteer één of meer batches</legend>
-                {% for row in batches_to_remove %}
-                    <label class="checkbox-label">
-                        <input
-                            type="checkbox"
-                            name="afterstorage_id[]"
-                            value="{{ row.afterstorage_id }}"
-                        >
-                        {{ row.batch_nr }} AS — {{ row.product_name }}
-                        ({{ row.due_date.strftime('%d-%m-%Y') }})
-                    </label>
-                {% endfor %}
+                <div class="afterstorage-selection-tools">
+                    <p>Selecteer één of meer batches</p>
+                    <div class="selection-tool-buttons">
+                        <button type="button" data-select-all="removeBatchList">Alles selecteren</button>
+                        <button type="button" data-clear-selection="removeBatchList">Selectie wissen</button>
+                    </div>
+                </div>
+                <div class="afterstorage-batch-list" id="removeBatchList">
+                    {% for row in batches_to_remove %}
+                        <label class="checkbox-label">
+                            <input
+                                type="checkbox"
+                                name="afterstorage_id[]"
+                                value="{{ row.afterstorage_id }}"
+                            >
+                            <span>
+                                {{ row.batch_nr }} AS — {{ row.product_name }}
+                                <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                            </span>
+                        </label>
+                    {% endfor %}
+                </div>
             </fieldset>
-            <label for="afterstorage_remove_remark">Opmerking (optioneel)</label>
-            <textarea
-                id="afterstorage_remove_remark"
-                name="remark"
-                class="remark-input"
-            ></textarea>
-            <button type="submit">
+            <div class="afterstorage-form-fields">
+                <label for="afterstorage_remove_remark">Opmerking (optioneel)</label>
+                <textarea
+                    id="afterstorage_remove_remark"
+                    name="remark"
+                    class="remark-input"
+                ></textarea>
+            </div>
+            <button type="submit" class="afterstorage-action-button">
                 Geselecteerde batches uit de oven halen
             </button>
         </form>
+        </section>
     {% endif %}
 </div>
 {% endif %}
@@ -146,8 +210,10 @@ Zettex ELN
     <!-- Rheology -->
     {% if rheology %}
     <div class="dashboard-card">
-        <a href="{{ url_for('rheology.rheology') }}"><h2>Rheologie</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('rheology.rheology') }}">Rheologie</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table>
             <tr>
                 <th>Batch</th>
@@ -173,8 +239,10 @@ Zettex ELN
     <!-- Skinformation -->
     {% if skinformation %}
     <div class="dashboard-card">
-        <a href="{{ url_for('skinformation.skinformation') }}"><h2>Huidvorming</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('skinformation.skinformation') }}">Huidvorming</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table>
             <tr>
                 <th>Batch</th>
@@ -200,8 +268,10 @@ Zettex ELN
     <!-- Tensile Strentgh-->
     {% if tensile %}
     <div class="dashboard-card">
-        <a href="{{ url_for('tensile.tensile') }}"><h2>Trek Sterkte</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('tensile.tensile') }}">Trek Sterkte</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table class="task-table">
             <thead>
                 <tr>
@@ -240,8 +310,10 @@ Zettex ELN
     <!-- Shore A -->
     {% if shore_a %}
     <div class="dashboard-card">
-        <a href="{{ url_for('shore_a.shore_a') }}"><h2>Shore A</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('shore_a.shore_a') }}">Shore A</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table class="task-table">
             <thead>
                 <tr>
@@ -280,8 +352,10 @@ Zettex ELN
     <!-- Curability -->
     {% if curability %}
     <div class="dashboard-card">
-        <a href="{{ url_for('curability.curability') }}"><h2>Uitharding in Diepte</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('curability.curability') }}">Uitharding in Diepte</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table class="task-table">
             <thead>
                 <tr>
@@ -320,8 +394,10 @@ Zettex ELN
     <!-- Initial Tack -->
     {% if initial_tack %}
     <div class="dashboard-card">
-        <a href="{{ url_for('initial_tack.initial_tack') }}"><h2>Initial Tack</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('initial_tack.initial_tack') }}">Initial Tack</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table>
             <tr>
                 <th>Batch</th>
@@ -347,8 +423,10 @@ Zettex ELN
     <!-- Density -->
     {% if density %}
     <div class="dashboard-card">
-       <a href="{{ url_for('density.density') }}"><h2>Dichtheid</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('density.density') }}">Dichtheid</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table>
             <tr>
                 <th>Batch</th>
@@ -374,8 +452,10 @@ Zettex ELN
     <!-- Adhesion -->
     {% if adhesion %}
     <div class="dashboard-card">
-        <a href="{{ url_for('adhesion.adhesion') }}"><h2>Hechting</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('adhesion.adhesion') }}">Hechting</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table class="task-table">
             <thead>
                 <tr>
@@ -414,8 +494,10 @@ Zettex ELN
     <!-- EPDM Adhesion -->
     {% if epdm_adhesion %}
     <div class="dashboard-card">
-        <a href="{{ url_for('epdm_adhesion.epdm_adhesion') }}"><h2>EPDM Hechting</h2></a>
-        <br>
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('epdm_adhesion.epdm_adhesion') }}">EPDM Hechting</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
         <table class="task-table">
             <thead>
                 <tr>
@@ -451,5 +533,45 @@ Zettex ELN
     </div>
     {% endif %}
 </div>
+
+<script>
+document.addEventListener("click", function (event) {
+    const toggle = event.target.closest("[data-dashboard-card-toggle]");
+    if (!toggle) {
+        return;
+    }
+
+    const card = toggle.closest(".dashboard-card");
+    const heading = card.querySelector(".dashboard-card-header h2");
+    const collapsed = card.classList.toggle("is-collapsed");
+    const action = collapsed ? "Uitklappen" : "Inklappen";
+    const label = `${action}: ${heading.textContent.trim()}`;
+
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+});
+
+document.addEventListener("click", function (event) {
+    const selectAllButton = event.target.closest("[data-select-all]");
+    const clearSelectionButton = event.target.closest("[data-clear-selection]");
+    const button = selectAllButton || clearSelectionButton;
+
+    if (!button) {
+        return;
+    }
+
+    const list = document.getElementById(
+        button.dataset.selectAll || button.dataset.clearSelection
+    );
+    if (!list) {
+        return;
+    }
+
+    list.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+        checkbox.checked = Boolean(selectAllButton);
+    });
+});
+</script>
  
 {% endblock %}
