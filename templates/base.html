@@ -119,7 +119,7 @@
                     href="{{ url_for('limit_flags.exceedances') }}"
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2z"/><path d="M12 9v5m0 3h.01"/></svg>
-                    <span>Limietoverschrijdingen</span>
+                    <span>Uitschieters</span>
                 </a>
                 <a
                     class="nav-link {% if request.endpoint == 'overview.overview_page' %}active{% endif %}"
@@ -335,6 +335,7 @@
                 <li>More consistent visual design across pages.</li>
                 <li>Added Foldable dashboard cards</li>
                 <li>Added personalised colour schemes</li>
+                <li>changed Limietoverschrijdingen to Uitschieters</li>
             </ul>
         </dialog>
     {% with messages = get_flashed_messages(with_categories=true) %}
