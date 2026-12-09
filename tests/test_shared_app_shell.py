@@ -51,7 +51,7 @@ class SharedAppShellTests(unittest.TestCase):
         self.assertIn(b'class="sidebar"', response.data)
         self.assertIn(b'class="nav-link active"', response.data)
         self.assertIn(b'id="globalSearch"', response.data)
-        self.assertIn(b'placeholder="Zoeken in ELN..."', response.data)
+        self.assertIn(b'placeholder="Batch zoeken in ELN..."', response.data)
         self.assertIn(b'id="changeRequestBell"', response.data)
         self.assertNotIn(b'id="topbarHelpButton"', response.data)
         self.assertIn(b'id="releaseNotesButton"', response.data)
@@ -61,6 +61,8 @@ class SharedAppShellTests(unittest.TestCase):
         self.assertIn(b"B-22 AS \xe2\x80\x94 Product B", response.data)
         self.assertIn(b'data-select-all="placeBatchList"', response.data)
         self.assertIn(b'data-clear-selection="removeBatchList"', response.data)
+        self.assertEqual(response.data.count(b'class="dashboard-card-toggle"'), 2)
+        self.assertIn(b'aria-label="Kaart inklappen"', response.data)
         self.assertIn(b"globalSearch.focus()", response.data)
 
 

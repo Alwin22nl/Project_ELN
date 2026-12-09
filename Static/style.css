@@ -1861,6 +1861,64 @@ body {
     margin-bottom: 18px;
 }
 
+.dashboard-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.dashboard-card-header h2 {
+    min-width: 0;
+    margin: 0;
+}
+
+.dashboard-card-toggle {
+    display: grid;
+    flex: 0 0 34px;
+    width: 34px !important;
+    height: 34px;
+    place-items: center;
+    margin: 0 !important;
+    padding: 6px !important;
+    border: 1px solid var(--app-border);
+    border-radius: 8px !important;
+    color: var(--app-muted);
+    background: #fff;
+    cursor: pointer;
+}
+
+.dashboard-card-toggle:hover,
+.dashboard-card-toggle:focus-visible {
+    border-color: #b7d4f3;
+    color: var(--app-blue-strong);
+    background: #f5f9ff;
+}
+
+.dashboard-card-toggle svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    transition: transform 140ms ease;
+}
+
+.dashboard-card.is-collapsed > :not(.dashboard-card-header) {
+    display: none !important;
+}
+
+.dashboard-card.is-collapsed .dashboard-card-header {
+    margin-bottom: 0;
+}
+
+.dashboard-card.is-collapsed .dashboard-card-toggle svg {
+    transform: rotate(-90deg);
+}
+
 .dashboard-card h2 {
     color: #16283f;
     font-size: 19px;
