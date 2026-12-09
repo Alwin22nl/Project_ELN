@@ -39,6 +39,11 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY")
 app.permanent_session_lifetime = timedelta(hours=1)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+app.config.update(
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax"
+)
 register_session_timeout(app)
 register_context_processors(app)
 
