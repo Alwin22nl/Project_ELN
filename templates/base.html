@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html data-sidebar-theme-user="{{ session.get('user_id', '') }}">
 
     <head>
         <link
@@ -16,6 +16,32 @@
 
         <link rel="stylesheet" 
             href="{{ url_for('static', filename='style.css') }}">
+        <script>
+            (function () {
+                const userId =
+                    document.documentElement.dataset.sidebarThemeUser;
+                if (!userId) {
+                    return;
+                }
+
+                try {
+                    const savedTheme = localStorage.getItem(
+                        `eln-sidebar-theme:${userId}`
+                    );
+                    if (
+                        ["pink", "green", "yellow"].includes(savedTheme)
+                    ) {
+                        document.documentElement.dataset.sidebarTheme =
+                            savedTheme;
+                    }
+                } catch (error) {
+                    console.error(
+                        "Sidebarkleurvoorkeur kon niet worden geladen:",
+                        error
+                    );
+                }
+            })();
+        </script>
 
     </head>
 
@@ -153,12 +179,59 @@
                                     <path d="m6 9 6 6 6-6" />
                                 </svg>
                             </summary>
-                            <a
-                                class="sidebar-logout"
-                                href="{{ url_for('authentication.logout') }}"
-                            >
-                                Uitloggen
-                            </a>
+                            <div class="sidebar-user-popover">
+                                <div
+                                    class="sidebar-theme-picker"
+                                    role="group"
+                                    aria-label="Kleurenschema zijbalk"
+                                >
+                                    <span class="sidebar-theme-picker-title">
+                                        Kleurenschema zijbalk
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="blue"
+                                        aria-pressed="true"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-blue" aria-hidden="true"></span>
+                                        Blauw
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="pink"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-pink" aria-hidden="true"></span>
+                                        Roze
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="green"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-green" aria-hidden="true"></span>
+                                        Groen
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="sidebar-theme-option"
+                                        data-sidebar-theme-option="yellow"
+                                        aria-pressed="false"
+                                    >
+                                        <span class="sidebar-theme-swatch sidebar-theme-swatch-yellow" aria-hidden="true"></span>
+                                        Geel
+                                    </button>
+                                </div>
+                                <a
+                                    class="sidebar-logout"
+                                    href="{{ url_for('authentication.logout') }}"
+                                >
+                                    Uitloggen
+                                </a>
+                            </div>
                         </details>
                     {% endif %}
                     <button
@@ -261,6 +334,7 @@
                 <li>Improved tables, forms, and buttons.</li>
                 <li>More consistent visual design across pages.</li>
                 <li>Added Foldable dashboard cards</li>
+                <li>Added personalised colour schemes</li>
             </ul>
         </dialog>
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -530,6 +604,58 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const themeOptions = document.querySelectorAll(
+        "[data-sidebar-theme-option]"
+    );
+    const themeUserId =
+        document.documentElement.dataset.sidebarThemeUser;
+    const themeStorageKey =
+        `eln-sidebar-theme:${themeUserId}`;
+
+    if (themeOptions.length && themeUserId) {
+        function applySidebarTheme(theme) {
+            const availableThemes = ["pink", "green", "yellow"];
+            const selectedTheme =
+                availableThemes.includes(theme) ? theme : "blue";
+
+            if (selectedTheme !== "blue") {
+                document.documentElement.dataset.sidebarTheme =
+                    selectedTheme;
+            } else {
+                delete document.documentElement.dataset.sidebarTheme;
+            }
+
+            themeOptions.forEach(function (option) {
+                option.setAttribute(
+                    "aria-pressed",
+                    String(
+                        option.dataset.sidebarThemeOption === selectedTheme
+                    )
+                );
+            });
+        }
+
+        applySidebarTheme(
+            document.documentElement.dataset.sidebarTheme || "blue"
+        );
+
+        themeOptions.forEach(function (option) {
+            option.addEventListener("click", function () {
+                const theme = option.dataset.sidebarThemeOption;
+                applySidebarTheme(theme);
+
+                try {
+                    localStorage.setItem(themeStorageKey, theme);
+                } catch (error) {
+                    console.error(
+                        "Sidebarkleurvoorkeur kon niet worden opgeslagen:",
+                        error
+                    );
+                }
+            });
+        });
+    }
+
     const releaseNotesButton =
         document.getElementById("releaseNotesButton");
     const releaseNotesDialog =
