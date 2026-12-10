@@ -254,10 +254,10 @@ class BatchSearchService:
                     "Rheology",
                     {
                         "Yield stress": normal["yield_stress"],
-                        "Viscosity @1": normal["vis_at_1"],
-                        "Viscosity @5": normal["vis_at_5"],
-                        "Viscosity @10": normal["vis_at_10"],
-                        "Humidity": normal["humidity"]
+                        "Viscositeit @ 1": normal["vis_at_1"],
+                        "Viscositeit @ 5": normal["vis_at_5"],
+                        "Viscositeit @ 10": normal["vis_at_10"],
+                        "Luchtvochtigheid": normal["humidity"]
                     }
                 )
             )
@@ -268,10 +268,10 @@ class BatchSearchService:
                     "Rheology (after storage)",
                     {
                         "Yield stress": afterstorage["yield_stress"],
-                        "Viscosity @1": afterstorage["vis_at_1"],
-                        "Viscosity @5": afterstorage["vis_at_5"],
-                        "Viscosity @10": afterstorage["vis_at_10"],
-                        "Humidity": afterstorage["humidity"]
+                        "Viscositeit @ 1": afterstorage["vis_at_1"],
+                        "Viscositeit @ 5": afterstorage["vis_at_5"],
+                        "Viscositeit @ 10": afterstorage["vis_at_10"],
+                        "Luchtvochtigheid": afterstorage["humidity"]
                     }
                 )
             )
@@ -318,7 +318,7 @@ class BatchSearchService:
                 "Initial Tack",
                 {
                     "Initial tack": averages["initial_tack"],
-                    "Humidity": averages["humidity"]
+                    "Luchtvochtigheid": averages["humidity"]
                 }
             )
         )
@@ -363,12 +363,12 @@ class BatchSearchService:
 
             results.append(
                 self._result(
-                    "Skinformation",
+                    "Huidvorming",
                     {
                         "Tack free":
                             normal["tack_free_time"],
 
-                        "Skinformation":
+                        "Huidvorming":
                             normal["skinformation_time"]
                     }
                 )
@@ -377,12 +377,12 @@ class BatchSearchService:
         if self._contains_result(afterstorage):
             results.append(
                 self._result(
-                    "Skinformation (after storage)",
+                    "Huidvorming (na opslag)",
                     {
                         "Tack free":
                             afterstorage["tack_free_time"],
 
-                        "Skinformation":
+                        "Huidvorming":
                             afterstorage[
                                 "skinformation_time"
                             ]
@@ -397,7 +397,7 @@ class BatchSearchService:
         ):
             results.append(
                 self._no_result(
-                    "Skinformation"
+                    "Huidvorming"
                 )
             )
 
@@ -465,8 +465,8 @@ class BatchSearchService:
                 "Shore A",
                 {
                     "Average": averages["shore_a_avg"],
-                    "Temperature": averages["temperature"],
-                    "Humidity": averages["humidity"]
+                    "Temperatuur": averages["temperature"],
+                    "Luchtvochtigheid": averages["humidity"]
                 }
             )
         )

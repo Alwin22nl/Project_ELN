@@ -120,11 +120,11 @@ TEST_CONFIG = {
         "has_afterstorage": True,
         "fields": {
             "skinformation_time": "Huidvorming tijd",
-            "temp_skinformation_time": "Temp Huidvorming",
-            "rh_skinformation_time": "%RH Huidvorming",
+            "temp_skinformation_time": "Temperatuur Huidvorming",
+            "rh_skinformation_time": "Luchtvochtigheid Huidvorming",
             "tack_free_time": "Tack Free Tijd",
-            "temp_tack_free_time": "Temp Tack Free",
-            "rh_tack_free_time": "%RH Tack Free"
+            "temp_tack_free_time": "Temperatuur Tack Free",
+            "rh_tack_free_time": "Luchtvochtigheid Tack Free"
         }
     },
     "curability" : {
@@ -134,11 +134,11 @@ TEST_CONFIG = {
         "has_afterstorage": True,
         "fields": {
             "day_1": "1 Dag",
-            "temp_day1": "Temp 1 dag",
-            "rh_day1": "%RH 1 dag",
+            "temp_day1": "Temperatuur 1 dag",
+            "rh_day1": "Luchtvochtigheid 1 dag",
             "day_7": "7 Dagen",
-            "temp_day7": "Temp 7 dagen",
-            "rh_day7": "%RH 7 dagen"
+            "temp_day7": "Temperatuur 7 dagen",
+            "rh_day7": "Luchtvochtigheid 7 dagen"
         }
     },
     "shore_a": {

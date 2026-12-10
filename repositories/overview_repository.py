@@ -266,16 +266,16 @@ class OverviewRepository:
                 },
                 "details": [ 
                     {
-                        "name": "Vis @ 1",
+                        "name": "Viscositeit @ 1",
                         "value": row["vis_at_1"]
                     },
                     {
-                        "name": "Vis @ 5",
+                        "name": "Viscositeit @ 5",
                         "value": row["vis_at_5"]
                     },
                     {
 
-                    "name": "Vis @ 10",
+                    "name": "Viscositeit @ 10",
                     "value": row["vis_at_10"]
                     } 
                 ]
@@ -327,8 +327,8 @@ class OverviewRepository:
                 "remark": row["remark"],
 
                 "environment": {
-                    "Temperature": row["temperature"],
-                    "Humidity": row["humidity"]
+                    "Temperatuur": row["temperature"],
+                    "Luchtvochtigheid": row["humidity"]
                 },
 
                 "details":[
@@ -391,7 +391,7 @@ class OverviewRepository:
                 "remark": row["remark"],
 
                 "environment": {
-                    "Humidity": row["humidity"]
+                    "Luchtvochtigheid": row["humidity"]
                 },
 
                 "details":[
@@ -469,8 +469,8 @@ class OverviewRepository:
                 ),
                 "remark": row["remark"] or "",
                 "environment": {
-                    "Temperature": row["temp_tack_free_time"],
-                    "Humidity": row["rh_tack_free_time"]
+                    "Temperatuur": row["temp_tack_free_time"],
+                    "Luchtvochtigheid": row["rh_tack_free_time"]
                 },
                 "details": []
             }
@@ -534,8 +534,8 @@ class OverviewRepository:
                 ),
                 "remark": row["remark"] or "",
                 "environment": {
-                    "Temperature": row["temp_skinformation_time"],
-                    "Humidity": row["rh_skinformation_time"]
+                    "Temperatuur": row["temp_skinformation_time"],
+                    "Luchtvochtigheid": row["rh_skinformation_time"]
                 },
                 "details": []
             }
@@ -599,8 +599,8 @@ class OverviewRepository:
                 ),
                 "remark": row["remark"] or "",
                 "environment": {
-                    "Temperature": row["temp_day1"],
-                    "Humidity": row["rh_day1"]
+                    "Temperatuur": row["temp_day1"],
+                    "Luchtvochtigheid": row["rh_day1"]
                 },
                 "details": []
             }
@@ -664,8 +664,8 @@ class OverviewRepository:
                 ),
                 "remark": row["remark"] or "",
                 "environment": {
-                    "Temperature": row["temp_day7"],
-                    "Humidity": row["rh_day7"]
+                    "Temperatuur": row["temp_day7"],
+                    "Luchtvochtigheid": row["rh_day7"]
                 },
                 "details": []
             }
