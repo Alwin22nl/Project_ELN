@@ -16,7 +16,7 @@ PERMISSION_GROUPS = (
             {"key": "test.skinformation", "label": "Huidvorming"},
             {"key": "test.initial_tack", "label": "Initial Tack"},
             {"key": "test.density", "label": "Dichtheid"},
-            {"key": "test.shore_a", "label": "Shore A"},
+            {"key": "test.shore_a", "label": "Hardheid"},
             {"key": "test.adhesion", "label": "Hechting"},
             {"key": "test.epdm_adhesion", "label": "EPDM Hechting"},
             {"key": "test.curability", "label": "Uitharding in Diepte"},

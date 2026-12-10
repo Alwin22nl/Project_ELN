@@ -307,11 +307,11 @@ Zettex ELN
     </div>
     {% endif %}
 
-    <!-- Shore A -->
+    <!-- Hardheid -->
     {% if shore_a and has_permission("test.shore_a") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('shore_a.shore_a') }}">Shore A</a></h2>
+            <h2><a href="{{ url_for('shore_a.shore_a') }}">Hardheid</a></h2>
             {{ dashboard_card_toggle() }}
         </div>
         <table class="task-table">
@@ -340,7 +340,7 @@ Zettex ELN
             {% else %}
                 <tr>
                     <td colspan="4">
-                        geen Shore A acties gepland
+                        geen hardheidsacties gepland
                     </td>
                 </tr>
             {% endfor %}

@@ -7,6 +7,33 @@ from config.permissions import PERMISSION_KEYS
 from tests.auth_test_helpers import mock_active_user_access
 
 class CrossProductSelectionTests(unittest.TestCase):
+    def test_skinformation_timer_is_in_header_above_test_inputs(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.skinformation.service.get_available_samples",
+            return_value=[]
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get("/test/skinformation")
+
+        self.assertEqual(response.status_code, 200)
+        header_start = response.data.index(
+            b'class="skinformation-page-header"'
+        )
+        timer_start = response.data.index(b'class="timer-box"')
+        form_start = response.data.index(b'<form method="POST">')
+        self.assertLess(header_start, timer_start)
+        self.assertLess(timer_start, form_start)
+        self.assertIn(b'id="start-timer"', response.data)
+
     def test_test_and_prep_pages_render_batch_and_product_without_product_filter(self):
         import app as app_module
 
@@ -88,6 +115,15 @@ class CrossProductSelectionTests(unittest.TestCase):
                     self.assertIn(b"Product A", response.data)
                     self.assertIn(b"B-22", response.data)
                     self.assertIn(b"Product B", response.data)
+                    if path == "/test/density":
+                        self.assertNotIn(
+                            b'name="vessel_volume"',
+                            response.data
+                        )
+                        self.assertIn(
+                            b"Volume is vast ingesteld op 50 ml.",
+                            response.data
+                        )
 
     def test_eligible_batch_queries_are_unfiltered_by_product(self):
         from repositories.adhesion_repository import AdhesionRepository
