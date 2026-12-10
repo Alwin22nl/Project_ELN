@@ -936,14 +936,93 @@ body {
 /* =========================
     SAMPLE PAGE TABS
     ========================= */
-/* Tabs for sample page */
-.tabs{display:flex;gap:8px;margin-bottom:12px}
-.tab-btn{padding:8px 12px;border-radius:8px;border:1px solid #e6eef6;background:#f8fafc;cursor:pointer}
-.tab-btn.active{background:#0f172a;color:white;border-color:#0f172a}
-.tab-content{display:none}
-.tab-content.active{display:block}
+/* Tabs for batch registration */
+.batch-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid #dbe4ee;
+}
+
+.batch-tab {
+    padding: 9px 14px;
+    border: 1px solid #dbe4ee;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: #f8fafc;
+    color: #334155;
+    cursor: pointer;
+    font: inherit;
+}
+
+.batch-tab.active {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #fff;
+}
+
+.batch-tab:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 2px;
+}
+
+.batch-tab-panel[hidden] {
+    display: none !important;
+}
 
 .left-panel #append-panel .filter-input, .left-panel #append-panel select, .left-panel #append-panel textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #d1d5db}
+
+.batch-management-layout .left-panel {
+    flex: 0 0 32%;
+    width: auto;
+}
+
+.batch-management-layout .right-panel {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+}
+
+.batch-management-layout .left-panel input,
+.batch-management-layout .left-panel select,
+.batch-management-layout .left-panel textarea {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 6px 0 14px;
+    padding: 8px;
+}
+
+.mix-calculation-value {
+    display: block;
+    margin: 6px 0 14px;
+    padding: 9px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.mix-batch-table-wrap {
+    overflow-x: auto;
+}
+
+.mix-batch-table {
+    min-width: 1000px;
+    font-size: 0.9em;
+}
+
+@media (max-width: 960px) {
+    .batch-management-layout {
+        flex-direction: column;
+    }
+
+    .batch-management-layout .left-panel,
+    .batch-management-layout .right-panel {
+        flex: auto;
+        width: auto;
+    }
+}
 
 /* =========================
     RESULT TOOLTIP

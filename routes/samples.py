@@ -25,23 +25,53 @@ service = SamplesService(repository)
 @sample_bp.route("/sample", methods=["GET", "POST"])
 @permission_required("batches.manage")
 def sample():
+    form_data = {}
+    active_tab = request.args.get("tab", "create")
 
     if request.method == "POST":
-
+        active_tab = "create"
         error = service.register_sample(request.form)
         if error:
             flash(error, "error")
-
+            form_data = request.form
         else:
             flash("Batch met succes aangemaakt!", "success")
             return redirect(url_for(".sample"))
+
+    if active_tab == "karl-fischer":
+        return redirect(url_for(".mix_batches"))
+
+    if active_tab not in {"create", "append"}:
+        active_tab = "create"
 
     products, samples = service.get_overview()
 
     return render_template(
         "sample.html",
         products=products,
-        samples=samples
+        samples=samples,
+        form_data=form_data,
+        active_tab=active_tab
+    )
+
+@sample_bp.route("/mix_batches", methods=["GET", "POST"])
+@permission_required("batches.manage")
+def mix_batches():
+    mix_form_data = {}
+    if request.method == "POST":
+        error = service.register_mix_batch(request.form)
+        if error:
+            flash(error, "error")
+            mix_form_data = request.form
+        else:
+            flash("Masterbatch met succes aangemaakt.", "success")
+            return redirect(url_for(".mix_batches"))
+
+    return render_template(
+        "mix_batches.html",
+        products=service.get_products(),
+        mix_batches=service.get_recent_mix_batches(),
+        mix_form_data=mix_form_data,
     )
 
 @sample_bp.route("/sample/append_remark", methods=["POST"])
@@ -63,7 +93,7 @@ def sample_append_remark():
     )
 
     return redirect(
-        url_for(".sample")
+        url_for(".sample", tab="append")
     )
 
 @sample_bp.route("/get_samples/<int:product_id>")
@@ -72,3 +102,12 @@ def get_samples(product_id):
     samples = service.get_samples_by_product(product_id)
 
     return jsonify(samples)
+
+@sample_bp.route("/get_mix_batches")
+@permission_required("batches.manage")
+def get_mix_batches():
+    product_id = request.args.get("product_id", type=int)
+    if not product_id or product_id <= 0:
+        return jsonify({"error": "Selecteer een geldig product."}), 400
+
+    return jsonify(service.get_mix_batches_by_product(product_id))

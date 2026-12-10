@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}
+Karl-Fischer
+{% endblock %}
+
+{% block content %}
+<h1>Karl-Fischer</h1>
+<div class="container batch-management-layout">
+    <section class="left-panel" aria-label="Masterbatchregistratie">
+        <h2>Registreer Mix-batch</h2>
+        <p>
+            Registreer de mixgegevens. Testbatches worden pas bij aankomst
+            in het laboratorium via de batchpagina aangemaakt.
+        </p>
+        <form action="{{ url_for('sample.mix_batches') }}" method="POST">
+            <label for="mix-batch-number">Mix-batchnummer</label>
+            <input
+                id="mix-batch-number"
+                type="text"
+                name="batch_nr"
+                maxlength="20"
+                value="{{ mix_form_data.get('batch_nr', '') }}"
+                required
+            >
+
+            <label for="mix-product">Product</label>
+            <select id="mix-product" name="product_id" required>
+                <option
+                    value=""
+                    disabled
+                    {% if not mix_form_data.get('product_id') %}selected{% endif %}
+                >Selecteer product...</option>
+                {% for product in products %}
+                <option
+                    value="{{ product.product_id }}"
+                    {% if mix_form_data.get('product_id') == product.product_id|string %}selected{% endif %}
+                >{{ product.product_name }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="mix-date">Mixdatum</label>
+            <input
+                id="mix-date"
+                type="date"
+                name="mix_date"
+                value="{{ mix_form_data.get('mix_date', '') }}"
+                required
+            >
+
+            <label for="initial-weight">Begingewicht (kg)</label>
+            <input
+                id="initial-weight"
+                type="number"
+                name="initial_weight_kg"
+                min="0"
+                step="any"
+                value="{{ mix_form_data.get('initial_weight_kg', '') }}"
+                required
+            >
+
+            <label for="initial-vtmo">Initiële VTMO (kg)</label>
+            <input
+                id="initial-vtmo"
+                type="number"
+                name="initial_vtmo_kg"
+                min="0"
+                step="any"
+                value="{{ mix_form_data.get('initial_vtmo_kg', '0') }}"
+                required
+            >
+            <small class="form-help">
+                Deze VTMO zit al in het begingewicht en wordt alleen meegenomen in VTMO totaal.
+            </small>
+            <br>
+            <br>
+            <label for="moisture-ppm">Vochtgehalte (ppm)</label>
+            <input
+                id="moisture-ppm"
+                type="number"
+                name="moisture_ppm"
+                min="0"
+                step="any"
+                value="{{ mix_form_data.get('moisture_ppm', '') }}"
+                required
+            >
+
+            <label for="vtmo-amount">Toe te voegen VTMO (kg)</label>
+            <output id="vtmo-amount" class="mix-calculation-value">
+                Vul gewicht en vochtgehalte in
+            </output>
+
+            <label for="total-vtmo">VTMO totaal (kg)</label>
+            <output id="total-vtmo" class="mix-calculation-value">
+                Vul gewicht en vochtgehalte in
+            </output>
+
+            <label for="new-total-weight">Nieuw totaalgewicht (kg)</label>
+            <output id="new-total-weight" class="mix-calculation-value">
+                Vul gewicht en vochtgehalte in
+            </output>
+
+            <label for="mix-remark">Opmerking</label>
+            <textarea
+                id="mix-remark"
+                name="remark"
+                class="remark-input"
+            >{{ mix_form_data.get('remark', '') }}</textarea>
+
+            <button type="submit">Mix-batch opslaan</button>
+        </form>
+    </section>
+
+    <section class="right-panel" aria-label="Geregistreerde masterbatches">
+        <h2>Laatste Mix-batches</h2>
+        <div class="mix-batch-table-wrap">
+            <table class="mix-batch-table">
+                <thead>
+                    <tr>
+                        <th>Mix-batch</th>
+                        <th>Product</th>
+                        <th>Mixdatum</th>
+                        <th>Begingewicht (kg)</th>
+                        <th>Initiële VTMO (kg)</th>
+                        <th>Vocht (ppm)</th>
+                        <th>Toe te voegen VTMO (kg)</th>
+                        <th>VTMO totaal (kg)</th>
+                        <th>Nieuw totaal (kg)</th>
+                        <th>Gekoppelde testbatches</th>
+                        <th>Opmerking</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mix_batch in mix_batches %}
+                    <tr>
+                        <td>{{ mix_batch.batch_nr }}</td>
+                        <td>{{ mix_batch.product_name }}</td>
+                        <td>{{ mix_batch.mix_date.strftime("%d-%m-%Y") }}</td>
+                        <td>{{ mix_batch.initial_weight_kg }}</td>
+                        <td>{{ mix_batch.initial_vtmo_kg }}</td>
+                        <td>{{ mix_batch.moisture_ppm }}</td>
+                        <td>
+                            {{ mix_batch.vtmo_kg if mix_batch.vtmo_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>
+                            {{ mix_batch.total_vtmo_kg if mix_batch.total_vtmo_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>
+                            {{ mix_batch.new_total_weight_kg if mix_batch.new_total_weight_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>{{ mix_batch.linked_batch_numbers or "Geen" }}</td>
+                        <td>{{ mix_batch.remark or "—" }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="11">Nog geen Mix-batches geregistreerd.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const weightInput = document.getElementById("initial-weight");
+    const initialVtmoInput = document.getElementById("initial-vtmo");
+    const moistureInput = document.getElementById("moisture-ppm");
+    const vtmoOutput = document.getElementById("vtmo-amount");
+    const totalVtmoOutput = document.getElementById("total-vtmo");
+    const totalOutput = document.getElementById("new-total-weight");
+
+    function updateCalculation() {
+        const weight = Number(weightInput.value);
+        const initialVtmo = Number(initialVtmoInput.value);
+        const moisture = Number(moistureInput.value);
+        if (
+            !weightInput.value
+            || !initialVtmoInput.value
+            || !moistureInput.value
+            || !Number.isFinite(weight)
+            || !Number.isFinite(initialVtmo)
+            || !Number.isFinite(moisture)
+            || weight <= 0
+            || initialVtmo < 0
+            || moisture < 0
+        ) {
+            vtmoOutput.textContent = "Vul gewicht en vochtgehalte in";
+            totalVtmoOutput.textContent = "Vul gewicht en vochtgehalte in";
+            totalOutput.textContent = "Vul gewicht en vochtgehalte in";
+            return;
+        }
+
+        const rawVtmo = 0.0000054815 * (moisture + 500) * weight;
+        const vtmo = Math.round(rawVtmo * 2) / 2;
+        vtmoOutput.textContent = vtmo.toFixed(1);
+        totalVtmoOutput.textContent = String(initialVtmo + vtmo);
+        totalOutput.textContent = String(weight + vtmo);
+    }
+
+    weightInput.addEventListener("input", updateCalculation);
+    initialVtmoInput.addEventListener("input", updateCalculation);
+    moistureInput.addEventListener("input", updateCalculation);
+    updateCalculation();
+});
+</script>
+{% endblock %}

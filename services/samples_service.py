@@ -1,4 +1,6 @@
 from datetime import date, timedelta, datetime
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from models.mix_batch import MixBatch
 from models.samples import Samples
 
 class SamplesService:
@@ -6,7 +8,7 @@ class SamplesService:
         self.repository = repository
 
     def register_sample(self, form):
-        batch_nr = form["batch_nr"]
+        batch_nr = form.get("batch_nr", "").strip()
         raw_product_id = form.get("product_id", "").strip()
 
         try:
@@ -17,15 +19,32 @@ class SamplesService:
         if product_id <= 0 or not self.repository.product_exists(product_id):
             return "Selecteer een geldig product."
 
+        if not batch_nr:
+            return "Vul een batchnummer in."
+
         if self.repository.batch_exists(batch_nr):
             return f"Batch Nummer '{batch_nr}' bestaat al."
 
+        mix_batch_id, error = self._get_mix_batch_id(
+            form.get("mix_batch_id", "").strip(),
+            product_id,
+            batch_nr
+        )
+        if error:
+            return error
+
+        try:
+            prod_date = date.fromisoformat(form.get("prod_date", ""))
+        except ValueError:
+            return "Vul een geldige vuldatum in."
+
         sample = Samples(
             batch_nr=batch_nr,
-            prod_date=date.fromisoformat(form["prod_date"]),
+            prod_date=prod_date,
             product_id=product_id,
             afterstorage_required=(form.get("after_storage_required") == "true"),
-            remark=form["remark"],
+            remark=form.get("remark", ""),
+            mix_batch_id=mix_batch_id,
         )
 
         next_sequence = self.repository.get_next_sequence(sample.product_id)
@@ -33,6 +52,141 @@ class SamplesService:
         self.repository.add_sample(sample, next_sequence)
 
         return None
+
+    def _get_mix_batch_id(self, raw_mix_batch_id, product_id, batch_nr):
+        if raw_mix_batch_id == "none":
+            return None, None
+
+        if raw_mix_batch_id:
+            try:
+                mix_batch_id = int(raw_mix_batch_id)
+            except ValueError:
+                return None, "Selecteer een geldige masterbatch."
+
+            if mix_batch_id <= 0 or not self.repository.get_mix_batch_for_product(
+                mix_batch_id,
+                product_id
+            ):
+                return None, "De gekozen masterbatch hoort niet bij dit product."
+
+            return mix_batch_id, None
+
+        matches = self.repository.find_matching_mix_batches(
+            product_id,
+            batch_nr
+        )
+        if len(matches) > 1:
+            return (
+                None,
+                "Meerdere masterbatches passen bij dit batchnummer. "
+                "Selecteer de juiste masterbatch."
+            )
+        if matches:
+            return matches[0]["mix_batch_id"], None
+
+        if self.repository.get_mix_batches_by_product(product_id):
+            return (
+                None,
+                "Er is geen automatische masterbatchmatch. "
+                "Selecteer de juiste masterbatch of kies 'Geen masterbatch'."
+            )
+
+        return None, None
+
+    def register_mix_batch(self, form):
+        batch_nr = form.get("batch_nr", "").strip()
+        raw_product_id = form.get("product_id", "").strip()
+        raw_mix_date = form.get("mix_date", "").strip()
+
+        try:
+            product_id = int(raw_product_id)
+        except (TypeError, ValueError):
+            return "Selecteer een geldig product."
+
+        if product_id <= 0 or not self.repository.product_exists(product_id):
+            return "Selecteer een geldig product."
+
+        if not batch_nr:
+            return "Vul een masterbatchnummer in."
+        if len(batch_nr) > 20:
+            return "Het masterbatchnummer mag maximaal 20 tekens bevatten."
+        if self.repository.mix_batch_exists(batch_nr):
+            return f"Masterbatch '{batch_nr}' bestaat al."
+
+        try:
+            mix_date = date.fromisoformat(raw_mix_date)
+        except ValueError:
+            return "Vul een geldige mixdatum in."
+
+        try:
+            initial_weight_kg = Decimal(
+                form.get("initial_weight_kg", "").strip()
+            )
+            initial_vtmo_kg = Decimal(
+                form.get("initial_vtmo_kg", "0").strip() or "0"
+            )
+            moisture_ppm = Decimal(
+                form.get("moisture_ppm", "").strip()
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            return "Vul een geldige beginmassa, initiële VTMO en vochtwaarde in."
+
+        if not initial_weight_kg.is_finite() or initial_weight_kg <= 0:
+            return "De beginmassa moet groter zijn dan 0 kg."
+        if not initial_vtmo_kg.is_finite() or initial_vtmo_kg < 0:
+            return "De initiële VTMO mag niet negatief zijn."
+        if not moisture_ppm.is_finite() or moisture_ppm < 0:
+            return "Het vochtgehalte in ppm mag niet negatief zijn."
+
+        calculated_vtmo_kg = (
+            Decimal("0.0000054815")
+            * (moisture_ppm + Decimal("500"))
+            * initial_weight_kg
+        )
+        vtmo_kg = (
+            (calculated_vtmo_kg * Decimal("2")).quantize(
+                Decimal("1"),
+                rounding=ROUND_HALF_UP,
+            )
+            / Decimal("2")
+        )
+
+        mix_batch = MixBatch(
+            batch_nr=batch_nr,
+            mix_date=mix_date,
+            product_id=product_id,
+            initial_weight_kg=initial_weight_kg,
+            initial_vtmo_kg=initial_vtmo_kg,
+            moisture_ppm=moisture_ppm,
+            remark=form.get("remark", "").strip(),
+            vtmo_kg=vtmo_kg,
+            total_vtmo_kg=initial_vtmo_kg + vtmo_kg,
+            new_total_weight_kg=initial_weight_kg + vtmo_kg,
+        )
+        self.repository.add_mix_batch(mix_batch)
+
+        return None
+
+    def get_recent_mix_batches(self):
+        return self.repository.get_recent_mix_batches()
+
+    def get_products(self):
+        return self.repository.get_products()
+
+    def get_mix_batches_by_product(self, product_id):
+        rows = self.repository.get_mix_batches_by_product(product_id)
+        return [
+            {
+                "mix_batch_id": row["mix_batch_id"],
+                "batch_nr": row["batch_nr"],
+                "mix_date": (
+                    row["mix_date"].isoformat()
+                    if row.get("mix_date")
+                    else None
+                ),
+            }
+            for row in rows
+        ]
 
     def get_overview(self):
         products = self.repository.get_products()
@@ -107,6 +261,7 @@ class SamplesService:
             sample_list.append({
                 "batch_nr": sample["batch_nr"],
                 "product": sample["product_name"],
+                "mix_batch_nr": sample.get("mix_batch_nr"),
                 "prod_date": sample["prod_date"],
                 "due_date": due_date,
                 "status": status,

@@ -1,174 +1,321 @@
 {% extends "base.html" %}
 
 {% block title %}
-Zettex ELN
+Batchbeheer
 {% endblock %}
 
 {% block content %}
-
 <h1>Koker Management</h1>
-<div class="tabs">
-    <button type="button" class="tab-btn active" data-target="#create">Voeg nieuwe Batch toe</button>
-    <button type="button" class="tab-btn" data-target="#append">Voeg opmerking toe</button>
-</div>
 
-<div id="tab-contents">
-    <div id="create" class="tab-content active">
-        <h1>Registreer nieuwe Batch</h1>
-    </div>
+<nav class="batch-tabs" role="tablist" aria-label="Batchregistratie">
+    <button
+        type="button"
+        class="batch-tab {% if active_tab == 'create' %}active{% endif %}"
+        id="create-tab"
+        role="tab"
+        aria-controls="create-panel sample-results-panel"
+        aria-selected="{{ 'true' if active_tab == 'create' else 'false' }}"
+        data-tab="create"
+    >Voeg nieuwe Batch toe</button>
+    <button
+        type="button"
+        class="batch-tab {% if active_tab == 'append' %}active{% endif %}"
+        id="append-tab"
+        role="tab"
+        aria-controls="append-panel sample-results-panel"
+        aria-selected="{{ 'true' if active_tab == 'append' else 'false' }}"
+        data-tab="append"
+    >Voeg opmerking toe</button>
+</nav>
 
-    <div id="append" class="tab-content">
-        <h1>Voeg opmerking toe aan Batch</h1>
-    </div>
-</div>
-
-{% if error %}
-    <div class="form-error">
-        {{ error }}
-    </div>
-{% endif %}
-
-<div class="container">
-    <div class="left-panel">
-        <div id="create-panel">
-        <form action="{{ url_for('sample.sample') }}" method="POST">
-            <label>Batch Nummer</label><br>
-            <input type="text" name="batch_nr"><br><br>
-
-            <label>Productie Datum</label><br>
-            <input type="date" name="prod_date"><br><br>
-
-            <label>Product</label><br>
-            <select name="product_id" required>
-                <option value="" selected disabled>Selecteer product...</option>
-
-                {% for product in products %}
-                    <option value="{{ product.product_id }}">
-                        {{ product.product_name }}
-                    </option>
-                {% endfor %}
-            </select>
-            <label class="checkbox-label" >
-                After storage vereist
-                <input 
-                    type="checkbox" 
-                    name="after_storage_required"
-                    value="true"
+<div class="container batch-management-layout">
+    <section class="left-panel" aria-label="Batchregistratie">
+        <div
+            id="create-panel"
+            class="batch-tab-panel"
+            data-tab-panel="create"
+            role="tabpanel"
+            aria-labelledby="create-tab"
+            {% if active_tab != 'create' %}hidden{% endif %}
+        >
+            <h2>Registreer nieuwe testbatch</h2>
+            <form action="{{ url_for('sample.sample') }}" method="POST">
+                <label for="sample-batch-number">Batchnummer</label>
+                <input
+                    id="sample-batch-number"
+                    type="text"
+                    name="batch_nr"
+                    value="{{ form_data.get('batch_nr', '') }}"
+                    required
                 >
-            </label>
 
-            <br><br>
+                <label for="sample-fill-date">Vuldatum (productiedatum)</label>
+                <input
+                    id="sample-fill-date"
+                    type="date"
+                    name="prod_date"
+                    value="{{ form_data.get('prod_date', '') }}"
+                    required
+                >
 
-            <label>Opmerking</label><br>
-            <textarea name="remark" class="remark-input"></textarea>
+                <label for="create_product_id">Product</label>
+                <select id="create_product_id" name="product_id" required>
+                    <option
+                        value=""
+                        {% if not form_data.get('product_id') %}selected {% endif %}
+                        disabled
+                    >Selecteer product...</option>
+                    {% for product in products %}
+                    <option
+                        value="{{ product.product_id }}"
+                        {% if form_data.get('product_id') == product.product_id|string %}selected{% endif %}
+                    >{{ product.product_name }}</option>
+                    {% endfor %}
+                </select>
 
-            <br><br>
+                <label for="mix_batch_id">Mix-batch koppelen</label>
+                <select
+                    id="mix_batch_id"
+                    name="mix_batch_id"
+                    data-selected-mix-batch="{{ form_data.get('mix_batch_id', '') }}"
+                >
+                    <option value="">Automatisch koppelen indien mogelijk</option>
+                    <option
+                        value="none"
+                        {% if form_data.get('mix_batch_id') == 'none' %}selected{% endif %}
+                    >Geen Mix-batch (bijvoorbeeld ingekocht product)</option>
+                </select>
+                <small class="form-help">
+                    Een passende Mix-batch wordt automatisch gekoppeld op basis van het batchnummer.
+                    Kies hier handmatig een Mix-batch als dat nodig is.
+                </small>
 
-            <button type="submit">
-                Batch opslaan
-            </button>
-        </form>
+                <label class="checkbox-label">
+                    After storage vereist
+                    <input
+                        type="checkbox"
+                        name="after_storage_required"
+                        value="true"
+                        {% if form_data.get('after_storage_required') == 'true' %}checked{% endif %}
+                    >
+                </label>
+
+                <label for="sample-remark">Opmerking</label>
+                <textarea
+                    id="sample-remark"
+                    name="remark"
+                    class="remark-input"
+                >{{ form_data.get('remark', '') }}</textarea>
+
+                <button type="submit">Batch opslaan</button>
+            </form>
         </div>
 
-        <div id="append-panel" style="display:none">
-            <form action="/sample/append_remark" method="POST" id="appendForm">
-                <label>Product</label><br>
-                <select id="append_product" name="product_id">
+        <div
+            id="append-panel"
+            class="batch-tab-panel"
+            data-tab-panel="append"
+            role="tabpanel"
+            aria-labelledby="append-tab"
+            {% if active_tab != 'append' %}hidden{% endif %}
+        >
+            <h2>Voeg opmerking toe aan batch</h2>
+            <form
+                action="{{ url_for('sample.sample_append_remark') }}"
+                method="POST"
+                id="appendForm"
+            >
+                <label for="append_product">Product</label>
+                <select id="append_product" name="product_id" required>
                     <option value="">Selecteer product...</option>
                     {% for product in products %}
                     <option value="{{ product.product_id }}">{{ product.product_name }}</option>
                     {% endfor %}
                 </select>
 
-                <br><br>
-                <label>Batch</label><br>
-                <select id="append_sample" name="sample_id">
+                <label for="append_sample">Batch</label>
+                <select id="append_sample" name="sample_id" required>
                     <option value="">Selecteer product eerst...</option>
                 </select>
 
-                <br><br>
-                <label>Opmerking om toe te voegen</label><br>
-                <textarea name="remark" id="append_remark_text" class="remark-input"></textarea>
+                <label for="append_remark_text">Opmerking om toe te voegen</label>
+                <textarea
+                    name="remark"
+                    id="append_remark_text"
+                    class="remark-input"
+                    required
+                ></textarea>
 
-                <br><br>
-                <button type="submit">Voeg Opmerking Toe</button>
+                <button type="submit">Voeg opmerking toe</button>
             </form>
         </div>
-    </div>
 
-    <div class="right-panel">
-        <h2>Geregistreerde Batches</h2>
+    </section>
 
-        <table>
+    <section class="right-panel" aria-label="Geregistreerde testbatches">
+        <div
+            id="sample-results-panel"
+            class="batch-tab-panel"
+            data-tab-panel="create append"
+            role="tabpanel"
+            aria-labelledby="create-tab append-tab"
+        >
+            <h2>Geregistreerde Batches</h2>
+            <div class="batch-table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Batch</th>
+                            <th>Mix-batch</th>
+                            <th>Product</th>
+                            <th>Vuldatum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sample in samples %}
+                        <tr>
+                            <td>{{ sample.status }}</td>
+                            <td>{{ sample.batch_nr }}</td>
+                            <td>{{ sample.mix_batch_nr or "—" }}</td>
+                            <td>{{ sample.product }}</td>
+                            <td>{{ sample.prod_date.strftime("%d-%m-%Y") }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5">Nog geen testbatches geregistreerd.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
 
-            <tr>
-                <th>Status</th>
-                <th>Batch</th>
-                <th>Product</th>
-                <th>Productie Datum</th>
-            </tr>
-
-            {% for sample in samples %}
-            <tr>
-                <td>{{ sample.status }}</td>
-                <td>{{ sample.batch_nr }}</td>
-                <td>{{ sample.product }}</td>
-                <td>{{ sample.prod_date.strftime("%d-%m-%Y") }}</td>
-             </tr>
-
-            {% endfor %}
-        </table>
-    </div>
+    </section>
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function(){
-    // tabs
-    document.querySelectorAll('.tab-btn').forEach(function(btn){
-        btn.addEventListener('click', function(){
-            document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-            btn.classList.add('active');
-            var target = btn.dataset.target;
-            document.querySelectorAll('.tab-content').forEach(function(tc){ tc.classList.remove('active'); });
-            document.querySelectorAll('.tab-content').forEach(function(tc){ tc.style.display = 'none'; });
-            var el = document.querySelector(target);
-            if (el){ el.classList.add('active'); el.style.display = 'block'; }
+document.addEventListener("DOMContentLoaded", function () {
+    const tabs = document.querySelectorAll(".batch-tab");
+    const panels = document.querySelectorAll("[data-tab-panel]");
 
-            // show panels inside left column
-            if (target === '#create'){
-                document.getElementById('create-panel').style.display = '';
-                document.getElementById('append-panel').style.display = 'none';
-            } else {
-                document.getElementById('create-panel').style.display = 'none';
-                document.getElementById('append-panel').style.display = '';
-            }
+    function activateTab(tabName, updateUrl) {
+        tabs.forEach(function (tab) {
+            const isActive = tab.dataset.tab === tabName;
+            tab.classList.toggle("active", isActive);
+            tab.setAttribute("aria-selected", String(isActive));
+        });
+
+        panels.forEach(function (panel) {
+            const panelTabs = panel.dataset.tabPanel.split(" ");
+            panel.hidden = !panelTabs.includes(tabName);
+        });
+
+        if (updateUrl) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("tab", tabName);
+            window.history.replaceState(null, "", url);
+        }
+    }
+
+    tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+            activateTab(tab.dataset.tab, true);
         });
     });
 
-    // populate samples when product changes
-    var productSelect = document.getElementById('append_product');
-    var sampleSelect = document.getElementById('append_sample');
-    if (productSelect){
-        productSelect.addEventListener('change', function(){
-            var pid = this.value;
-            sampleSelect.innerHTML = '<option value="">Loading...</option>';
-            if (!pid){ sampleSelect.innerHTML = '<option value="">Select sample...</option>'; return; }
-            fetch('/get_samples/' + pid)
-            .then(r=>r.json())
-            .then(data=>{
-                sampleSelect.innerHTML = '<option value="">Select sample...</option>';
-                data.forEach(function(s){
-                    var opt = document.createElement('option');
-                    opt.value = s.sample_id;
-                    opt.textContent = s.display || s.sample_id;
-                    sampleSelect.appendChild(opt);
+    activateTab({{ active_tab|tojson }}, false);
+
+    const appendProductSelect = document.getElementById("append_product");
+    const sampleSelect = document.getElementById("append_sample");
+    if (appendProductSelect) {
+        appendProductSelect.addEventListener("change", function () {
+            const productId = this.value;
+            sampleSelect.innerHTML = '<option value="">Laden...</option>';
+            if (!productId) {
+                sampleSelect.innerHTML =
+                    '<option value="">Selecteer eerst een product...</option>';
+                return;
+            }
+
+            fetch("/get_samples/" + encodeURIComponent(productId))
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Batches konden niet worden geladen.");
+                    }
+                    return response.json();
+                })
+                .then(function (samples) {
+                    sampleSelect.innerHTML =
+                        '<option value="">Selecteer batch...</option>';
+                    samples.forEach(function (sample) {
+                        const option = document.createElement("option");
+                        option.value = sample.sample_id;
+                        option.textContent = sample.display || sample.sample_id;
+                        sampleSelect.appendChild(option);
+                    });
+                })
+                .catch(function () {
+                    sampleSelect.innerHTML =
+                        '<option value="">Fout bij laden van batches</option>';
                 });
-            }).catch(function(){
-                sampleSelect.innerHTML = '<option value="">Error loading</option>';
-            });
         });
+    }
+
+    const createProductSelect =
+        document.getElementById("create_product_id");
+    const mixBatchSelect =
+        document.getElementById("mix_batch_id");
+    if (createProductSelect && mixBatchSelect) {
+        createProductSelect.addEventListener("change", function () {
+            const productId = this.value;
+            mixBatchSelect.innerHTML =
+                '<option value="">Automatisch koppelen indien mogelijk</option>'
+                + '<option value="none">Geen masterbatch (bijvoorbeeld ingekocht product)</option>';
+
+            if (!productId) {
+                return;
+            }
+
+            fetch(
+                "{{ url_for('sample.get_mix_batches') }}"
+                + "?product_id="
+                + encodeURIComponent(productId)
+            )
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error("Masterbatches konden niet worden geladen.");
+                    }
+                    return response.json();
+                })
+                .then(function (mixBatches) {
+                    mixBatches.forEach(function (mixBatch) {
+                        const option = document.createElement("option");
+                        option.value = mixBatch.mix_batch_id;
+                        option.textContent =
+                            mixBatch.batch_nr + " - " + mixBatch.mix_date;
+                        mixBatchSelect.appendChild(option);
+                    });
+
+                    const selectedMixBatch =
+                        mixBatchSelect.dataset.selectedMixBatch;
+                    if (selectedMixBatch) {
+                        mixBatchSelect.value = selectedMixBatch;
+                    }
+                })
+                .catch(function () {
+                    const option = document.createElement("option");
+                    option.disabled = true;
+                    option.textContent =
+                        "Masterbatches konden niet worden geladen.";
+                    mixBatchSelect.appendChild(option);
+                });
+        });
+
+        if (createProductSelect.value) {
+            createProductSelect.dispatchEvent(new Event("change"));
+        }
     }
 });
 </script>
-
 {% endblock %}

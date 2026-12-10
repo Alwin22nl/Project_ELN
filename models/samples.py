@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date
+from typing import Optional
 
 @dataclass
 class Samples:
@@ -8,3 +9,4 @@ class Samples:
     product_id: int
     afterstorage_required: bool
     remark: str
+    mix_batch_id: Optional[int] = None

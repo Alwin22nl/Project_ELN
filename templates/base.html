@@ -75,6 +75,13 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
                     <span>Batches</span>
                 </a>
+                <a
+                    class="nav-link {% if request.endpoint == 'sample.mix_batches' %}active{% endif %}"
+                    href="{{ url_for('sample.mix_batches') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C9.4 6.6 6 10.2 6 14a6 6 0 0 0 12 0c0-3.8-3.4-7.4-6-11Z"/></svg>
+                    <span>Karl-Fischer</span>
+                </a>
                 {% endif %}
                 {% if has_permission("test_catalog.view") %}
                 <a
