@@ -76,7 +76,7 @@ def change_password():
             )
 
         return redirect(
-            url_for("/")
+            url_for("dashboard.dashboard")
         )
 
     return render_template(
