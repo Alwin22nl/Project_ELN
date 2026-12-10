@@ -9,7 +9,7 @@ from flask import(
 )
 
 from datetime import date
-from helper import login_required
+from helper import permission_required
 
 from repositories.epdm_adhesion_repository import EpdmAdhesionRepository
 from services.epdm_adhesion_service import EpdmService
@@ -24,13 +24,13 @@ repository = EpdmAdhesionRepository()
 service = EpdmService(repository)
 
 @epdm_adhesion_bp.route("/epdm_adhesion")
-@login_required
+@permission_required("test.epdm_adhesion")
 def epdm_adhesion():
 
     return render_template("tests/epdm_adhesion/epdm_adhesion.html")
 
 @epdm_adhesion_bp.route("/epdm_adhesion/epdm_andhesion_prep", methods=["GET", "POST"])
-@login_required
+@permission_required("test.epdm_adhesion")
 def epdm_adhesion_prep():
     if request.method == "POST":
         try:
@@ -56,7 +56,7 @@ def epdm_adhesion_prep():
     )
 
 @epdm_adhesion_bp.route("/epdm_adhesion/epdm_adhesion_test", methods=["GET", "POST"])
-@login_required
+@permission_required("test.epdm_adhesion")
 def epdm_adhesion_test():
     if request.method == "POST":
         try:

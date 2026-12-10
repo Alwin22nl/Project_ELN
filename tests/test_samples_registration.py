@@ -1,7 +1,9 @@
 import unittest
 from unittest.mock import Mock, patch
 
+from config.permissions import PERMISSION_KEYS
 from services.samples_service import SamplesService
+from tests.auth_test_helpers import mock_active_user_access
 
 
 class SampleRegistrationTests(unittest.TestCase):
@@ -46,7 +48,10 @@ class SampleRegistrationTests(unittest.TestCase):
     def test_creation_form_requires_an_explicit_product_selection(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
             "routes.samples.service.get_overview",
             return_value=(
                 [{"product_id": 12, "product_name": "Standard"}],
@@ -56,6 +61,7 @@ class SampleRegistrationTests(unittest.TestCase):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
                 session["user_id"] = 17
+                session["role"] = "admin"
 
             response = client.get("/sample")
 

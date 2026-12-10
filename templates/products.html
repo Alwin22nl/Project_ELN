@@ -7,7 +7,7 @@ Zettex ELN
 {% block content %}
 
 <h1>Product Management</h1>
-{% if session.role == "admin" %}
+{% if has_permission("products.manage") %}
 <div class="container">
     <!-- LEFT PANEL -->
     <div class="left-panel">

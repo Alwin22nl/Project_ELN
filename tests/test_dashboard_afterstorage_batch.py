@@ -2,8 +2,10 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
+from config.permissions import PERMISSION_KEYS
 from repositories.dashboard_repository import DashboardRepository
 from services.dashboard_service import DashboardService
+from tests.auth_test_helpers import mock_active_user_access
 
 
 class DashboardAfterstorageBatchTests(unittest.TestCase):
@@ -121,7 +123,10 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
     def test_dashboard_shows_separate_bulk_place_and_remove_forms(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={
                 "after_storage_schedule": [
@@ -148,6 +153,7 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
             with client.session_transaction() as session:
                 session["user_id"] = 17
                 session["name"] = "Operator"
+                session["role"] = "admin"
 
             response = client.get("/")
 

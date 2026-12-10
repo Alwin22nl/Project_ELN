@@ -1,6 +1,24 @@
 from database import get_connection, get_dict_cursor
 
 class AuthenticationRepository:
+    def get_user_access(self, user_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                SELECT active, user_role
+                FROM users
+                WHERE user_id = %s
+                """,
+                (user_id,)
+            )
+            return cursor.fetchone()
+        finally:
+            cursor.close()
+            connection.close()
+
     def get_active_users_by_username(self, username):
         connection = get_connection()
         cursor = get_dict_cursor(connection)

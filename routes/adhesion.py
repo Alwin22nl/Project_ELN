@@ -9,7 +9,7 @@ from flask import(
 )
 
 from datetime import date
-from helper import login_required
+from helper import permission_required
 
 from repositories.adhesion_repository import AdhesionRepository
 from services.adhesion_service import AdhesionService
@@ -24,13 +24,13 @@ repository = AdhesionRepository()
 service = AdhesionService(repository)
 
 @adhesion_bp.route("/adhesion")
-@login_required
+@permission_required("test.adhesion")
 def adhesion():
 
     return render_template("tests/adhesion/adhesion.html")
 
 @adhesion_bp.route("/adhesion/adhesion_prep", methods=["GET", "POST"])
-@login_required
+@permission_required("test.adhesion")
 def adhesion_prep():
     if request.method == "POST":
         try:
@@ -57,7 +57,7 @@ def adhesion_prep():
     )
 
 @adhesion_bp.route("/adhesion/adhesion_test", methods=["GET", "POST"])
-@login_required
+@permission_required("test.adhesion")
 def adhesion_test():
     if request.method == "POST":
         try:

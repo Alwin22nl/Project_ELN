@@ -2,39 +2,48 @@ TEST_PAGES = [
     {
         "name": "Rheologie",
         "endpoint": "rheology.rheology",
+        "permission": "test.rheology",
     },
     {
         "name": "Huidvorming",
         "endpoint": "skinformation.skinformation",
+        "permission": "test.skinformation",
     },
     {
         "name": "Initial Tack",
         "endpoint": "initial_tack.initial_tack",
+        "permission": "test.initial_tack",
     },
     {
         "name": "Dichtheid",
         "endpoint": "density.density",
+        "permission": "test.density",
     },
     {
         "name": "Shore A",
         "endpoint": "shore_a.shore_a",
+        "permission": "test.shore_a",
     },
     {
         "name": "Hechting",
         "endpoint": "adhesion.adhesion",
+        "permission": "test.adhesion",
     },
     {
         "name": "EPDM Hechting",
         "endpoint": "epdm_adhesion.epdm_adhesion", 
+        "permission": "test.epdm_adhesion",
     },
 
     {
         "name": "Uitharding",
         "endpoint": "curability.curability", 
+        "permission": "test.curability",
     },
     {
         "name": "Treksterkte",
         "endpoint": "tensile.tensile",
+        "permission": "test.tensile",
     }       
 ]
 

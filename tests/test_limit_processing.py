@@ -4,9 +4,11 @@ from datetime import datetime
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
+from config.permissions import PERMISSION_KEYS
 from services.limit_evaluation_service import LimitEvaluationService
 from services.limit_flags_service import LimitFlagService
 from services.limit_processing_service import LimitProcessingService
+from tests.auth_test_helpers import mock_active_user_access
 
 
 class LimitsStub:
@@ -346,7 +348,7 @@ class LimitProcessingTests(unittest.TestCase):
     def test_dismiss_route_only_uses_the_logged_in_user(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
             "routes.notifications.service.dismiss_limit_batch_notification",
             return_value=True
         ) as dismiss:
@@ -425,7 +427,11 @@ class LimitProcessingTests(unittest.TestCase):
                 "detected_at": detected_at
             }
         ]
-        with patch("routes.limit_flags.flag_service.get_breaches", return_value=rows), \
+        with mock_active_user_access(), patch(
+                 "helper.permissions_service.get_permissions_for_role",
+                 return_value=PERMISSION_KEYS
+             ), \
+             patch("routes.limit_flags.flag_service.get_breaches", return_value=rows), \
              patch(
                  "routes.limit_flags.limits_repository.get_products_for_limits",
                  return_value=[{"product_id": 3, "display_name": "Product X"}]
@@ -433,6 +439,7 @@ class LimitProcessingTests(unittest.TestCase):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
                 session["user_id"] = 17
+                session["role"] = "admin"
             response = client.get("/limits/exceedances")
 
         self.assertEqual(response.status_code, 200)

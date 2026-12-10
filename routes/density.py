@@ -8,7 +8,7 @@ from flask import(
     flash
 )
 
-from helper import login_required
+from helper import permission_required
 
 from repositories.density_repository import DensityRepository
 from services.density_service import DensityService
@@ -23,7 +23,7 @@ repository = DensityRepository()
 service = DensityService(repository)
 
 @density_bp.route("/density", methods=["GET", "POST"])
-@login_required
+@permission_required("test.density")
 def density():
     if request.method == "POST":
 

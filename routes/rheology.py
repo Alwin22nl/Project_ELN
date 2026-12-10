@@ -7,7 +7,7 @@ from flask import (
     session,
     flash
 )
-from helper import login_required
+from helper import permission_required
 
 from repositories.rheology_repository import RheologyRepository
 from services.rheology_service import RheologyService
@@ -22,7 +22,7 @@ repository = RheologyRepository()
 service = RheologyService(repository)
 
 @rheology_bp.route("/rheology", methods=["GET", "POST"])
-@login_required
+@permission_required("test.rheology")
 def rheology():
 
     if request.method == "POST":

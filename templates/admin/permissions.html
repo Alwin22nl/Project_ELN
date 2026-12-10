@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}
+Rechtenbeheer
+{% endblock %}
+
+{% block content %}
+<h1>Rechtenbeheer</h1>
+
+<nav class="admin-tabs" aria-label="Administration">
+    <a href="{{ url_for('admin.admin_page') }}">Gebruikers</a>
+    <a class="active" href="{{ url_for('admin.manage_permissions', role=selected_role) }}">Rechten</a>
+</nav>
+
+<section class="role-management">
+    <div class="role-management-heading">
+        <h2>Rollen</h2>
+    </div>
+
+    <form class="role-create-form" method="post" action="{{ url_for('admin.manage_permissions') }}">
+        <input type="hidden" name="action" value="create_role">
+        <input type="hidden" name="role" value="{{ selected_role }}">
+        <div>
+            <label for="new-role-name">Nieuwe rolnaam</label>
+            <input
+                id="new-role-name"
+                type="text"
+                name="new_role_name"
+                maxlength="20"
+                required
+            >
+        </div>
+        <button type="submit">Rol toevoegen</button>
+    </form>
+
+    {% if selected_role == admin_role %}
+        <p class="protected-role-note">
+            De ingebouwde adminrol kan niet worden hernoemd of verwijderd.
+        </p>
+    {% else %}
+        <div class="role-actions">
+            <form method="post" action="{{ url_for('admin.manage_permissions') }}">
+                <input type="hidden" name="action" value="rename_role">
+                <input type="hidden" name="role" value="{{ selected_role }}">
+                <label for="renamed-role-name">Rol hernoemen</label>
+                <div class="role-action-controls">
+                    <input
+                        id="renamed-role-name"
+                        type="text"
+                        name="new_role_name"
+                        value="{{ selected_role }}"
+                        maxlength="20"
+                        required
+                    >
+                    <button type="submit">Naam opslaan</button>
+                </div>
+            </form>
+
+            <form
+                method="post"
+                action="{{ url_for('admin.manage_permissions') }}"
+                onsubmit="return confirm('Verwijder deze rol en verplaats de gebruikers naar de gekozen vervangende rol?')"
+            >
+                <input type="hidden" name="action" value="delete_role">
+                <input type="hidden" name="role" value="{{ selected_role }}">
+                <label for="replacement-role">Rol verwijderen en gebruikers overzetten</label>
+                <div class="role-action-controls">
+                    <select id="replacement-role" name="replacement_role" required>
+                        {% for role in roles %}
+                            {% if role != selected_role %}
+                                <option value="{{ role }}">{{ role }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="danger-button">Rol verwijderen</button>
+                </div>
+            </form>
+        </div>
+    {% endif %}
+</section>
+
+<form
+    id="permissions-form"
+    method="post"
+    action="{{ url_for('admin.manage_permissions') }}"
+>
+    <input type="hidden" name="action" value="save_permissions">
+    <input type="hidden" name="role" value="{{ selected_role }}">
+
+    <table class="permissions-matrix">
+        <thead>
+            <tr>
+                <th scope="col">Recht</th>
+                <th scope="col" class="permission-toggle-column">Toestaan</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for group in permission_groups %}
+                <tr class="permission-group-row">
+                    <th scope="rowgroup" colspan="2">{{ group.label }}</th>
+                </tr>
+                {% for permission in group.permissions %}
+                    <tr>
+                        <td>
+                            <label for="permission-{{ loop.index0 }}-{{ permission.key }}">
+                                {{ permission.label }}
+                            </label>
+                        </td>
+                        <td class="permission-toggle-cell">
+                            <input
+                                id="permission-{{ loop.index0 }}-{{ permission.key }}"
+                                type="checkbox"
+                                name="permissions"
+                                value="{{ permission.key }}"
+                                {% if permission.key in selected_permissions %}checked{% endif %}
+                            >
+                        </td>
+                    </tr>
+                {% endfor %}
+            {% endfor %}
+        </tbody>
+    </table>
+
+</form>
+
+<div class="permissions-footer">
+    <form method="get" action="{{ url_for('admin.manage_permissions') }}">
+        <label for="permission-role">Rol voor rechten aanpassen</label>
+        <div class="role-action-controls">
+            <select id="permission-role" name="role" onchange="this.form.submit()">
+                {% for role in roles %}
+                    <option value="{{ role }}" {% if role == selected_role %}selected{% endif %}>{{ role }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit">Rol laden</button></noscript>
+        </div>
+    </form>
+    <button type="submit" form="permissions-form">Rechten opslaan</button>
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@ from flask import(
     flash
 )
 
-from helper import login_required
+from helper import permission_required
 
 from repositories.samples_repository import SampleRepository
 from services.samples_service import SamplesService
@@ -23,7 +23,7 @@ repository = SampleRepository()
 service = SamplesService(repository)
 
 @sample_bp.route("/sample", methods=["GET", "POST"])
-@login_required
+@permission_required("batches.manage")
 def sample():
 
     if request.method == "POST":
@@ -45,7 +45,7 @@ def sample():
     )
 
 @sample_bp.route("/sample/append_remark", methods=["POST"])
-@login_required
+@permission_required("batches.manage")
 def sample_append_remark():
     sample_id = request.form.get("sample_id")
     remark = request.form.get("remark")
@@ -67,7 +67,7 @@ def sample_append_remark():
     )
 
 @sample_bp.route("/get_samples/<int:product_id>")
-@login_required
+@permission_required("batches.manage")
 def get_samples(product_id):
     samples = service.get_samples_by_product(product_id)
 

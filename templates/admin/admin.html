@@ -9,61 +9,90 @@ Admin
 
 <h1>User Management</h1>
 
+<nav class="admin-tabs" aria-label="Administration">
+    <a class="active" href="{{ url_for('admin.admin_page') }}">Gebruikers</a>
+    <a href="{{ url_for('admin.manage_permissions') }}">Rechten</a>
+</nav>
 
-<table>
+<table class="user-management-table">
+    <thead>
+        <tr>
+            <th>Username</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Action</th>
+        </tr>
+    </thead>
 
-<tr>
-    <th>Username</th>
-    <th>Name</th>
-    <th>Role</th>
-    <th>Status</th>
-    <th>Action</th>
-</tr>
-
-
-{% for user in users %}
-
-<tr>
-
-<td>
-{{ user.username }}
-</td>
-
-<td>
-{{ user.name }}
-</td>
-
-<td>
-{{ user.user_role }}
-</td>
-
-<td>
-
-{% if user.active %}
-Active
-{% else %}
-Inactive
-{% endif %}
-
-</td>
-
-<td>
-
-<form method="POST"
-action="{{ url_for('admin.reset_password', user_id=user.user_id) }}">
-
-<button type="submit">
-Reset Password
-</button>
-
-</form>
-
-</td>
-
-</tr>
-
-{% endfor %}
-
+    <tbody>
+        {% for user in users %}
+            {% set role_form_id = "user-role-form-" ~ user.user_id %}
+            <tr>
+                <td>{{ user.username }}</td>
+                <td>{{ user.name }}</td>
+                <td class="user-role-cell">
+                    <form
+                        id="{{ role_form_id }}"
+                        class="user-role-form"
+                        method="post"
+                        action="{{ url_for('admin.update_user_role', user_id=user.user_id) }}"
+                    >
+                        <select
+                            name="user_role"
+                            aria-label="Role for {{ user.username }}"
+                            {% if user.user_id == current_user_id %}disabled title="You cannot change your own role"{% endif %}
+                        >
+                            {% for role in roles %}
+                                <option
+                                    value="{{ role }}"
+                                    {% if role == user.user_role %}selected{% endif %}
+                                >{{ role }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </td>
+                <td class="user-status-cell">
+                    <span class="{% if user.active %}user-active{% else %}user-inactive{% endif %}">
+                        {% if user.active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                    <form
+                        method="post"
+                        action="{{ url_for('admin.update_user_status', user_id=user.user_id) }}"
+                    >
+                        <input
+                            type="hidden"
+                            name="action"
+                            value="{% if user.active %}deactivate{% else %}activate{% endif %}"
+                        >
+                        <button
+                            type="submit"
+                            class="user-status-toggle {% if user.active %}deactivate-user{% else %}activate-user{% endif %}"
+                            {% if user.user_id == current_user_id %}disabled title="You cannot change your own account status"{% endif %}
+                        >
+                            {% if user.active %}Deactivate{% else %}Reactivate{% endif %}
+                        </button>
+                    </form>
+                </td>
+                <td>
+                    <div class="user-row-actions">
+                        <button
+                            type="submit"
+                            form="{{ role_form_id }}"
+                            class="user-role-save"
+                            {% if user.user_id == current_user_id %}disabled title="You cannot change your own role"{% endif %}
+                        >Save role</button>
+                        <form
+                            method="post"
+                            action="{{ url_for('admin.reset_password', user_id=user.user_id) }}"
+                        >
+                            <button type="submit">Reset Password</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
 </table>
 
 <a href="{{ url_for('admin.create_user') }}">

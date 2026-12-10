@@ -7,7 +7,7 @@ from flask import (
     session,
     flash
 )
-from helper import login_required
+from helper import permission_required
 
 from repositories.initial_tack_repository import InitialTackRepository
 from services.initial_tack_service import InitialTackService
@@ -22,7 +22,7 @@ repository = InitialTackRepository()
 service = InitialTackService(repository)
 
 @initial_tack_bp.route("/initial_tack", methods=["GET", "POST"])
-@login_required
+@permission_required("test.initial_tack")
 def initial_tack():
     if request.method == "POST":
 

@@ -7,7 +7,7 @@ from flask import (
     session,
     flash
 )
-from helper import login_required
+from helper import permission_required
 
 from repositories.skinformation_repository import SkinformationRepository
 from services.skinformation_service import SkinformationService
@@ -22,7 +22,7 @@ repository = SkinformationRepository()
 service = SkinformationService(repository)
 
 @skinformation_bp.route("/skinformation", methods=["GET", "POST"])
-@login_required
+@permission_required("test.skinformation")
 def skinformation():
     
 

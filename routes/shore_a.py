@@ -9,7 +9,7 @@ from flask import(
 )
 
 from datetime import date, datetime
-from helper import login_required
+from helper import permission_required
 
 from repositories.shore_a_repository import ShoreARepository
 from services.shore_a_service import ShoreAService
@@ -24,13 +24,13 @@ repository = ShoreARepository()
 service = ShoreAService(repository)
 
 @shore_a_bp.route("/shore_a")
-@login_required
+@permission_required("test.shore_a")
 def shore_a():
 
     return render_template("tests/shore_a/shore_a.html")
 
 @shore_a_bp.route("/shore_a/shore_a_prep", methods=["GET", "POST"])
-@login_required
+@permission_required("test.shore_a")
 def shore_a_prep():
     if request.method == "POST":
         try:
@@ -61,7 +61,7 @@ def shore_a_prep():
     )
 
 @shore_a_bp.route("/shore_a/shore_a_test", methods=["GET", "POST"])
-@login_required
+@permission_required("test.shore_a")
 def shore_a_test():
     if request.method == "POST":
         try:
@@ -88,7 +88,7 @@ def shore_a_test():
 
   
 @shore_a_bp.route("/get_shore_a_prep_samples")
-@login_required
+@permission_required("test.shore_a")
 def get_shore_a_prep_samples():
     samples = service.get_samples_for_prep()
 
