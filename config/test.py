@@ -20,7 +20,7 @@ TEST_PAGES = [
         "permission": "test.density",
     },
     {
-        "name": "Shore A",
+        "name": "Hardheid",
         "endpoint": "shore_a.shore_a",
         "permission": "test.shore_a",
     },
@@ -57,7 +57,7 @@ OVERVIEW_TESTS = {
         "field": "day_1"
     },
     3: {
-        "header": "Shore A",
+        "header": "Hardheid",
         "field": "shore_a_avg"
     },
     4: {
@@ -142,14 +142,14 @@ TEST_CONFIG = {
         }
     },
     "shore_a": {
-        "label": "Shore A",
+        "label": "Hardheid",
         "table": "shore_a",
         "id_column": "shore_a_id",
         "has_afterstorage": False,
         "fields": {
-            "shore_a_1": "Shore A 1",
-            "shore_a_2": "Shore A 2",
-            "shore_a_3": "Shore A 3",
+            "shore_a_1": "Hardheid 1",
+            "shore_a_2": "Hardheid 2",
+            "shore_a_3": "Hardheid 3",
             "temperature": "Temperatuur",
             "humidity": "Luchtvochtigheid"
         },

@@ -32,6 +32,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b'<dialog', response.data)
         self.assertIn(b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.2', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)
+        self.assertIn(b"Renamed the Shore A test to Hardheid", response.data)
         self.assertNotIn(b"Added a dedicated Karl-Fischer page", response.data)
         self.assertNotIn(b"Added initial VTMO and total VTMO tracking", response.data)
         self.assertIn(b"releaseNotesDialog.showModal()", response.data)

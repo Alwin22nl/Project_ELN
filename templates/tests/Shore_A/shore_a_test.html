@@ -8,13 +8,13 @@ Zettex ELN
 
 <div class="page-navigation">
     <a href="{{ url_for('shore_a.shore_a') }}" class="back-button">
-        Terug naar Shore A overzicht
+        Terug naar Hardheidsoverzicht
     </a>
 </div>
 
 <div class="container">
     <div class="left-panel">
-        <h1>Shore A Testen</h1>
+        <h1>Hardheid testen</h1>
         <form method="POST">
             <h3>Selecteer Batch</h3>
             <select id="sample_select" name="sample_id" required>
@@ -27,19 +27,19 @@ Zettex ELN
             </select>
 
             <hr>
-            <h2>Shore A Resultaten</h2>
+            <h2>Hardheidsresultaten</h2>
 
-            <label>Shore A 1</label><br>
+            <label>Hardheid 1</label><br>
             <input type="number" step="0.01" name="shore_a_1" min="1" max="100" required>
 
             <br><br>
 
-            <label>Shore A 2</label><br>
+            <label>Hardheid 2</label><br>
             <input type="number" step="0.01" name="shore_a_2" min="1" max="100" required>
 
             <br><br>
 
-            <label>Shore A 3</label><br>
+            <label>Hardheid 3</label><br>
             <input type="number" step="0.01" name="shore_a_3" min="1" max="100" required>
 
             <br><br>
@@ -70,7 +70,7 @@ Zettex ELN
         <table>
             <tr>
                 <th>Batch nummer</th>
-                <th>Shore A</th>
+                <th>Hardheid</th>
                 <th>Temperatuur</th>
                 <th>Luchtvochtigheid</th>
             </tr>

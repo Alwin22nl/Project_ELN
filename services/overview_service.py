@@ -58,7 +58,7 @@ class OverviewService:
 
         if 3 in required_tests:
             columns.append(
-                ("Shore A", "shore_a_avg")
+                ("Hardheid", "shore_a_avg")
             )
 
         if 5 in required_tests:

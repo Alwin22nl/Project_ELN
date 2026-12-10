@@ -455,14 +455,14 @@ class BatchSearchService:
         if not self._contains_result(averages):
             results.append(
                 self._no_result(
-                    "Shore A"
+                    "Hardheid"
                 )
             )
             return
 
         results.append(
             self._result(
-                "Shore A",
+                "Hardheid",
                 {
                     "Average": averages["shore_a_avg"],
                     "Temperatuur": averages["temperature"],

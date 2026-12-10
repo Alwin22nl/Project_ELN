@@ -333,15 +333,15 @@ class OverviewRepository:
 
                 "details":[
                     {
-                        "name": "Shore A 1",
+                        "name": "Hardheid 1",
                         "value": row["shore_a_1"]
                     },
                     {
-                        "name": "Shore A 2",
+                        "name": "Hardheid 2",
                         "value": row["shore_a_2"]
                     },
                     {
-                        "name": "Shore A 3",
+                        "name": "Hardheid 3",
                         "value": row["shore_a_3"]
                     }
                 ]
