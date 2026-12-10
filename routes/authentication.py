@@ -61,6 +61,7 @@ def login():
     )
 
 @authentication_bp.route("/change_password", methods=["GET", "POST"])
+@login_required
 def change_password():
     if request.method == "POST":
         password_changed = service.change_password(

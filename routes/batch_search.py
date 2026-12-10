@@ -4,7 +4,7 @@ from flask import (
     request
 )
 
-from helper import login_required
+from helper import permission_required_any
 
 from repositories.batch_search_repository import BatchSearchRepository
 from services.batch_search_service import BatchSearchService
@@ -18,7 +18,7 @@ repository = BatchSearchRepository()
 service = BatchSearchService(repository)
 
 @batch_search_bp.route("/batch_search",methods=["GET", "POST"])
-@login_required
+@permission_required_any("batch_search.quick", "batch_search.page")
 def batch_search():
 
     batch = None

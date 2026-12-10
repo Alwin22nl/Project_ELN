@@ -27,7 +27,7 @@ Zettex ELN
     <p>Hieronder alle openstaande taken.</p>
 </div>
 
-{% if curability_schedule %}
+{% if curability_schedule and has_permission("test.curability") %}
 <div class="dashboard-card full-width">
     <div class="dashboard-card-header">
         <h2>
@@ -208,7 +208,7 @@ Zettex ELN
 <div class="dashboard-grid">
 
     <!-- Rheology -->
-    {% if rheology %}
+    {% if rheology and has_permission("test.rheology") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('rheology.rheology') }}">Rheologie</a></h2>
@@ -237,7 +237,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Skinformation -->
-    {% if skinformation %}
+    {% if skinformation and has_permission("test.skinformation") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('skinformation.skinformation') }}">Huidvorming</a></h2>
@@ -266,7 +266,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Tensile Strentgh-->
-    {% if tensile %}
+    {% if tensile and has_permission("test.tensile") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('tensile.tensile') }}">Trek Sterkte</a></h2>
@@ -308,7 +308,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Shore A -->
-    {% if shore_a %}
+    {% if shore_a and has_permission("test.shore_a") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('shore_a.shore_a') }}">Shore A</a></h2>
@@ -350,7 +350,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Curability -->
-    {% if curability %}
+    {% if curability and has_permission("test.curability") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('curability.curability') }}">Uitharding in Diepte</a></h2>
@@ -392,7 +392,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Initial Tack -->
-    {% if initial_tack %}
+    {% if initial_tack and has_permission("test.initial_tack") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('initial_tack.initial_tack') }}">Initial Tack</a></h2>
@@ -421,7 +421,7 @@ Zettex ELN
     {% endif %}
 
     <!-- Density -->
-    {% if density %}
+    {% if density and has_permission("test.density") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('density.density') }}">Dichtheid</a></h2>
@@ -450,7 +450,7 @@ Zettex ELN
     {% endif %}
     
     <!-- Adhesion -->
-    {% if adhesion %}
+    {% if adhesion and has_permission("test.adhesion") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('adhesion.adhesion') }}">Hechting</a></h2>
@@ -492,7 +492,7 @@ Zettex ELN
     {% endif %}
 
     <!-- EPDM Adhesion -->
-    {% if epdm_adhesion %}
+    {% if epdm_adhesion and has_permission("test.epdm_adhesion") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
             <h2><a href="{{ url_for('epdm_adhesion.epdm_adhesion') }}">EPDM Hechting</a></h2>

@@ -12,6 +12,7 @@ Zettex ELN
 
 {% for test in tests %}
 
+    {% if has_permission(test.permission) %}
     <a class="test-card"
        href="{{ url_for(test.endpoint) }}">
 
@@ -19,6 +20,7 @@ Zettex ELN
             {{ test.name }}
         </div>
     </a>
+    {% endif %}
 {% endfor %}
 </div>
 {% endblock %}

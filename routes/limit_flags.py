@@ -1,6 +1,6 @@
 from flask import Blueprint, render_template
 
-from helper import login_required
+from helper import permission_required
 
 from config.limit_result_config import LIMIT_RESULT_CONFIG
 
@@ -24,7 +24,7 @@ notification_service = NotificationsService(NotificationsRepository())
 flag_service = LimitFlagService(flag_repository, notification_service)
 
 @limit_flags_bp.route("/limits/exceedances")
-@login_required
+@permission_required("limit_flags.view")
 def exceedances():
     rows = flag_service.get_breaches()
     products = limits_repository.get_products_for_limits()

@@ -1,6 +1,4 @@
-from functools import wraps
 from psycopg2.errors import UniqueViolation
-from helper import login_required
 
 from flask import (
     Blueprint,
@@ -15,25 +13,15 @@ from flask import (
 
 from repositories.limits_repository import LimitsRepository
 from services.limit_service import LimitsService
+from helper import permission_required
 
 limits_bp = Blueprint("limits", __name__)
 
 limits_repository = LimitsRepository()
 limits_service = LimitsService(limits_repository)
 
-def admin_required(view):
-    @wraps(view)
-    @login_required
-    def wrapped(*args, **kwargs):
-        if str(session.get("role", "")).lower() != "admin":
-            abort(403)
-
-        return view(*args, **kwargs)
-
-    return wrapped
-
 @limits_bp.route("/limits", methods=["GET"])
-@admin_required
+@permission_required("limits.manage")
 def manage_limits():
     products = limits_repository.get_products_for_limits()
     selected_product_id = request.args.get(
@@ -69,7 +57,7 @@ def manage_limits():
     )
 
 @limits_bp.route("/limits/create", methods=["POST"])
-@admin_required
+@permission_required("limits.manage")
 def create_limit():
     product_id = request.form.get(
         "product_id",
@@ -109,7 +97,7 @@ def create_limit():
     ))
 
 @limits_bp.route("/limits/<int:limit_id>/replace", methods=["POST"])
-@admin_required
+@permission_required("limits.manage")
 def replace_limit(limit_id):
     existing_limit = limits_repository.get_limit_by_id(limit_id)
 
@@ -144,7 +132,7 @@ def replace_limit(limit_id):
     ))
 
 @limits_bp.route("/limits/<int:limit_id>/deactivate", methods=["POST"])
-@admin_required
+@permission_required("limits.manage")
 def deactivate_limit(limit_id):
     existing_limit = limits_repository.get_limit_by_id(limit_id)
 

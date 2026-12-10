@@ -2,8 +2,10 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
+from config.permissions import PERMISSION_KEYS
 from services.shore_a_service import ShoreAService
 from services.tensile_service import TensileService
+from tests.auth_test_helpers import mock_active_user_access
 
 
 class MultiValueForm(dict):
@@ -137,7 +139,10 @@ class PrepBatchRegistrationTests(unittest.TestCase):
     def test_prep_pages_render_cross_product_checkbox_lists(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
             "routes.shore_a.service.get_prep_overview",
             return_value=(
                 [{
@@ -161,6 +166,7 @@ class PrepBatchRegistrationTests(unittest.TestCase):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
                 session["user_id"] = 17
+                session["role"] = "admin"
 
             shore_response = client.get("/test/shore_a/shore_a_prep")
             tensile_response = client.get("/test/tensile/tensile_prep")

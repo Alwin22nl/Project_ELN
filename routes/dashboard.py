@@ -8,7 +8,7 @@ from flask import (
     flash
 )
 
-from helper import login_required
+from helper import permission_required
 
 from repositories.dashboard_repository import DashboardRepository
 from services.dashboard_service import DashboardService
@@ -22,7 +22,7 @@ repository = DashboardRepository()
 service = DashboardService(repository)
 
 @dashboard_bp.route("/")
-@login_required
+@permission_required("dashboard.view")
 def dashboard():
     context = service.get_dashboard_context()
 
@@ -32,7 +32,7 @@ def dashboard():
     )
 
 @dashboard_bp.route("/afterstorage/place", methods=["POST"])
-@login_required
+@permission_required("dashboard.view")
 def place_afterstorage():
     try:
         batch_count = service.place_afterstorage(
@@ -53,7 +53,7 @@ def place_afterstorage():
     )
 
 @dashboard_bp.route("/afterstorage/remove", methods=["POST"])
-@login_required
+@permission_required("dashboard.view")
 def remove_afterstorage():
     try:
         batch_count = service.remove_afterstorage(

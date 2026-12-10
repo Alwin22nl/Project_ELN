@@ -5,7 +5,7 @@ from flask import (
     jsonify
 )
 
-from helper import login_required
+from helper import permission_required
 
 from repositories.overview_repository import OverviewRepository
 from services.overview_service import OverviewService
@@ -19,7 +19,7 @@ repository = OverviewRepository()
 service = OverviewService(repository)
 
 @overview_bp.route("/overview")
-@login_required
+@permission_required("results.view")
 def overview_page():
     context = service.get_overview(
         product_id=request.args.get(
@@ -46,7 +46,7 @@ def overview_page():
     )   
 
 @overview_bp.route("/overview/result_details")
-@login_required
+@permission_required("results.view")
 def result_details():
 
     sample_id = request.args.get(

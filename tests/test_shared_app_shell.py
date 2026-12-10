@@ -2,12 +2,17 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
+from config.permissions import PERMISSION_KEYS
+from tests.auth_test_helpers import mock_active_user_access
 
 class SharedAppShellTests(unittest.TestCase):
     def test_dashboard_renders_shared_navigation_and_afterstorage_controls(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={
                 "curability_schedule": [

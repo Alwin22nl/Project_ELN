@@ -2,8 +2,14 @@ from functools import wraps
 import json
 import string
 import secrets
-from flask import session, redirect, url_for
+from flask import abort, g, session, redirect, url_for, request, jsonify
 from decimal import Decimal
+from repositories.authentication_repository import AuthenticationRepository
+from repositories.permissions_repository import PermissionsRepository
+from services.permissions_service import PermissionsService
+
+authentication_repository = AuthenticationRepository()
+permissions_service = PermissionsService(PermissionsRepository())
 
 def convert_decimal(obj):
     if isinstance(obj, Decimal):
@@ -20,6 +26,16 @@ def login_required(function):
                 url_for("authentication.login")
             )
 
+        user_access = authentication_repository.get_user_access(
+            session["user_id"]
+        )
+        if not user_access or not user_access["active"]:
+            session.clear()
+            if request.endpoint == "notifications.get_notifications":
+                return jsonify({"session_expired": True}), 401
+            return redirect(url_for("authentication.login"))
+
+        session["role"] = user_access["user_role"]
         return function(*args, **kwargs)
 
     return wrapper
@@ -30,11 +46,39 @@ def admin_required(function):
     def wrapper(*args, **kwargs):
 
         if session.get("role") != "admin":
-            return redirect(url_for("dashboard"))
+            abort(403)
 
         return function(*args, **kwargs)
 
     return wrapper
+
+def has_permission(permission_key):
+    if not hasattr(g, "role_permissions"):
+        role_name = session.get("role")
+        g.role_permissions = (
+            permissions_service.get_permissions_for_role(role_name)
+            if role_name
+            else set()
+        )
+
+    return permission_key in g.role_permissions
+
+def permission_required(permission_key):
+    return permission_required_any(permission_key)
+
+def permission_required_any(*permission_keys):
+    def decorator(function):
+        @wraps(function)
+        @login_required
+        def wrapper(*args, **kwargs):
+            if not any(has_permission(key) for key in permission_keys):
+                abort(403)
+
+            return function(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
 
 def generate_temp_password(length=10):
 

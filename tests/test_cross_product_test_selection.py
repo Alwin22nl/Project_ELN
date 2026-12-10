@@ -3,6 +3,8 @@ import unittest
 from contextlib import ExitStack
 from unittest.mock import patch
 
+from config.permissions import PERMISSION_KEYS
+from tests.auth_test_helpers import mock_active_user_access
 
 class CrossProductSelectionTests(unittest.TestCase):
     def test_test_and_prep_pages_render_batch_and_product_without_product_filter(self):
@@ -59,6 +61,13 @@ class CrossProductSelectionTests(unittest.TestCase):
         ]
 
         with ExitStack() as stack:
+            stack.enter_context(mock_active_user_access())
+            stack.enter_context(
+                patch(
+                    "helper.permissions_service.get_permissions_for_role",
+                    return_value=PERMISSION_KEYS
+                )
+            )
             for service_method, _ in pages:
                 stack.enter_context(
                     patch(service_method, return_value=(samples, []))
@@ -67,6 +76,7 @@ class CrossProductSelectionTests(unittest.TestCase):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
                 session["user_id"] = 17
+                session["role"] = "admin"
 
             for _, path in pages:
                 with self.subTest(path=path):

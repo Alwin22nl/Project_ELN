@@ -1,5 +1,6 @@
 from werkzeug.security import generate_password_hash
 from helper import generate_temp_password
+from config.permissions import ADMIN_ROLE
 
 class AdminService:
     def __init__(self, repository):
@@ -10,6 +11,26 @@ class AdminService:
 
     def get_audit_logs(self):
         return self.repository.get_audit_logs()
+
+    def update_user_role(self, user_id, role, actor_id):
+        if user_id == actor_id:
+            raise ValueError("Je kunt je eigen rol niet wijzigen.")
+
+        self.repository.update_user_role(
+            user_id,
+            role,
+            ADMIN_ROLE
+        )
+
+    def set_user_active(self, user_id, active, actor_id):
+        if user_id == actor_id:
+            raise ValueError("Je kunt je eigen accountstatus niet wijzigen.")
+
+        return self.repository.set_user_active(
+            user_id,
+            active,
+            ADMIN_ROLE
+        )
 
     def reset_password(self, user_id):
         temp_password = generate_temp_password()

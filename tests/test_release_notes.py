@@ -1,12 +1,18 @@
 import unittest
 from unittest.mock import patch
 
+from config.permissions import PERMISSION_KEYS
+from tests.auth_test_helpers import mock_active_user_access
+
 
 class ReleaseNotesTests(unittest.TestCase):
     def test_sidebar_version_opens_0_9_1_release_notes(self):
         import app as app_module
 
-        with patch(
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={}
         ):

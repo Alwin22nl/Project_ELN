@@ -9,7 +9,7 @@ from flask import(
 )
 
 from datetime import datetime
-from helper import login_required
+from helper import permission_required
 
 from repositories.curability_repository import CurabilityRepository
 from services.curability_service import CurabilityService
@@ -24,13 +24,13 @@ repository = CurabilityRepository()
 service = CurabilityService(repository)
 
 @curability_bp.route("/curability")
-@login_required
+@permission_required("test.curability")
 def curability():
 
     return render_template("tests/curability/curability.html")
 
 @curability_bp.route("/curability/curability_prep", methods=["GET", "POST"])
-@login_required
+@permission_required("test.curability")
 def curability_prep():
     if request.method == "POST":
         try:
@@ -61,7 +61,7 @@ def curability_prep():
     )
 
 @curability_bp.route("/curability/remove_24h/<int:curability_preparation_id>", methods=["POST"])
-@login_required
+@permission_required("test.curability")
 def curability_remove_24h(curability_preparation_id):
     service.curability_remove_24h(
         curability_preparation_id
@@ -72,7 +72,7 @@ def curability_remove_24h(curability_preparation_id):
 
 
 @curability_bp.route("/curability/remove_7d/<int:curability_preparation_id>", methods=["POST"])
-@login_required
+@permission_required("test.curability")
 def curability_remove_7d(curability_preparation_id):
     service.curability_remove_7d(curability_preparation_id)
     return redirect(
@@ -81,7 +81,7 @@ def curability_remove_7d(curability_preparation_id):
 
 
 @curability_bp.route("/curability/curability_test", methods=["GET", "POST"])
-@login_required
+@permission_required("test.curability")
 def curability_test():
     if request.method == "POST":
         try:

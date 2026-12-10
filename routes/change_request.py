@@ -10,7 +10,7 @@ from flask import(
 )
 
 from datetime import date
-from helper import login_required
+from helper import permission_required
 
 from repositories.change_request_repository import ChangeRequestRepository
 from services.change_request_service import ChangeRequestService
@@ -31,7 +31,7 @@ notifications_service = NotificationsService(notifications_repository)
 service = ChangeRequestService(change_request_repository, notifications_service)
 
 @change_request_bp.route("/change_request/create", methods=["GET", "POST"])
-@login_required
+@permission_required("change_requests.create")
 def create_request():
 
     if request.method == "POST":
@@ -61,7 +61,7 @@ def create_request():
     )
 
 @change_request_bp.route("/change_request/batches")
-@login_required
+@permission_required("change_requests.create")
 def get_batches():
     product_id = request.args.get("product_id", type=int)
     batches = service.get_batches(product_id)
@@ -69,7 +69,7 @@ def get_batches():
     return jsonify(batches)
 
 @change_request_bp.route("/change_request/tests")
-@login_required
+@permission_required("change_requests.create")
 def get_tests():
     sample_id = request.args.get("sample_id", type=int)
     tests = service.get_available_tests(sample_id)
@@ -77,7 +77,7 @@ def get_tests():
     return jsonify(tests)
 
 @change_request_bp.route("/change_request/fields")
-@login_required
+@permission_required("change_requests.create")
 def get_fields():
     test_key = request.args.get("test_key")
     record_id = request.args.get("record_id", type=int) 
@@ -86,7 +86,7 @@ def get_fields():
     return jsonify(fields)
 
 @change_request_bp.route("/change_request/my_requests")
-@login_required
+@permission_required("change_requests.view_own")
 def my_requests():
 
     change_requests = service.get_requests_by_user(
@@ -99,7 +99,7 @@ def my_requests():
     )
 
 @change_request_bp.route("/change_request/approvals")
-@login_required
+@permission_required("change_requests.review")
 def approvals():
 
     pending_requests = service.get_pending_requests(
@@ -115,7 +115,7 @@ def approvals():
     "/change_request/<int:change_request_id>/approve",
     methods=["POST"]
 )
-@login_required
+@permission_required("change_requests.review")
 def approve_request(change_request_id):
 
     try:
@@ -145,7 +145,7 @@ def approve_request(change_request_id):
     "/change_request/<int:change_request_id>/reject",
     methods=["POST"]
 )
-@login_required
+@permission_required("change_requests.review")
 def reject_request(change_request_id):
 
     try:
@@ -171,7 +171,7 @@ def reject_request(change_request_id):
     )
 
 @change_request_bp.route("/change_request/specimens")
-@login_required
+@permission_required("change_requests.create")
 def get_specimens():
 
     sample_id = request.args.get(
