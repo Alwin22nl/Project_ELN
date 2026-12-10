@@ -278,35 +278,78 @@ body {
     margin-right: 10px;
 }
 
-/* =========================
-    TIMER
-    ========================= */
-.timer-box{
-    position:absolute;
-    bottom:30px;
-    right:30px;
-    width:220px;
-    background:white;
-    border-radius:10px;
-    padding:20px;
-    text-align:center;
-    box-shadow:0 2px 8px rgba(0,0,0,.15);
+.skinformation-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 22px;
 }
 
-#timer-display{
-    font-size:36px;
-    font-weight:bold;
-    margin:20px 0;
-    font-family:monospace;
+.skinformation-page-heading {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
 }
 
-.timer-buttons{
-    display:flex;
-    justify-content:space-between;
+.skinformation-page-heading h1 {
+    margin: 0;
 }
 
-.timer-buttons button{
-    width:30%;
+.timer-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.timer-box h3 {
+    margin: 0;
+}
+
+#timer-display {
+    margin: 0;
+    font-family: monospace;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+.timer-buttons {
+    display: flex;
+    justify-content: flex-start;
+    gap: 8px;
+}
+
+.timer-buttons button {
+    width: auto;
+    white-space: nowrap;
+}
+
+@media (max-width: 1050px) {
+    .skinformation-page-header,
+    .skinformation-page-heading {
+        flex-wrap: wrap;
+    }
+
+    .skinformation-page-header {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .timer-box {
+        box-sizing: border-box;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        width: 100%;
+    }
 }
 
 /* =========================

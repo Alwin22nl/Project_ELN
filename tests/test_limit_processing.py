@@ -211,6 +211,12 @@ class LimitProcessingTests(unittest.TestCase):
                 },
                 operator_id=2
             )
+            density_result = repository.add_result.call_args.args[0]
+            self.assertEqual(density_result.vessel_volume, 50.0)
+            self.assertEqual(
+                repository.add_result.call_args.args[1],
+                0.2
+            )
 
             repository = Mock()
             repository.shore_a_exists.return_value = False
