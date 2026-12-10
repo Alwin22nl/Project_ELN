@@ -11,10 +11,14 @@ class AuthenticationPasswordChangeTests(unittest.TestCase):
         with mock_active_user_access(), patch(
             "routes.authentication.service.change_password",
             return_value=True
+        ), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"dashboard.view"}
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
                 session["user_id"] = 17
+                session["role"] = "QC"
 
             response = client.post(
                 "/change_password",

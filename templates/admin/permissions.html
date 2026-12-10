@@ -12,16 +12,6 @@ Rechtenbeheer
     <a class="active" href="{{ url_for('admin.manage_permissions', role=selected_role) }}">Rechten</a>
 </nav>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-        <div class="flash-container">
-            {% for category, message in messages %}
-                <p class="flash-message {{ category }}">{{ message }}</p>
-            {% endfor %}
-        </div>
-    {% endif %}
-{% endwith %}
-
 <section class="role-management">
     <div class="role-management-heading">
         <h2>Rollen</h2>

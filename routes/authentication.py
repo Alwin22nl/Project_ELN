@@ -8,7 +8,7 @@ from flask import(
     session
 )
 
-from helper import login_required
+from helper import get_post_login_endpoint, login_required
 
 from repositories.authentication_repository import AuthenticationRepository
 from services.authentication_service import AuthenticationService
@@ -53,12 +53,19 @@ def login():
             )
 
         return redirect(
-            url_for("dashboard.dashboard")
+            url_for(
+                get_post_login_endpoint(user["user_role"])
+            )
         )
 
     return render_template(
         "login.html",
     )
+
+@authentication_bp.route("/no_permissions")
+@login_required
+def no_permissions():
+    return render_template("no_permissions.html")
 
 @authentication_bp.route("/change_password", methods=["GET", "POST"])
 @login_required
@@ -77,7 +84,7 @@ def change_password():
             )
 
         return redirect(
-            url_for("dashboard.dashboard")
+            url_for(get_post_login_endpoint(session["role"]))
         )
 
     return render_template(

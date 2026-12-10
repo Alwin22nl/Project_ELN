@@ -7,6 +7,7 @@ from decimal import Decimal
 from repositories.authentication_repository import AuthenticationRepository
 from repositories.permissions_repository import PermissionsRepository
 from services.permissions_service import PermissionsService
+from config.permissions import ADMIN_ROLE, POST_LOGIN_DESTINATIONS
 
 authentication_repository = AuthenticationRepository()
 permissions_service = PermissionsService(PermissionsRepository())
@@ -62,6 +63,20 @@ def has_permission(permission_key):
         )
 
     return permission_key in g.role_permissions
+
+def get_post_login_endpoint(role_name):
+    if not role_name:
+        return "authentication.login"
+
+    role_permissions = permissions_service.get_permissions_for_role(role_name)
+    for permission_key, endpoint in POST_LOGIN_DESTINATIONS:
+        if permission_key in role_permissions:
+            return endpoint
+
+    if role_name == ADMIN_ROLE:
+        return "admin.admin_page"
+
+    return "authentication.no_permissions"
 
 def permission_required(permission_key):
     return permission_required_any(permission_key)

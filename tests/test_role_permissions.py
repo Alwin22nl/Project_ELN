@@ -178,9 +178,14 @@ class RolePermissionTests(unittest.TestCase):
                 session["user_id"] = 17
                 session["name"] = "Administrator"
                 session["role"] = "admin"
+                session["_flashes"] = [("success", "Confirmation appears once")]
 
             response = client.get("/admin/permissions?role=QC")
             self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.get_data(as_text=True).count("Confirmation appears once"),
+                1
+            )
             self.assertIn(b"Rechtenbeheer", response.data)
             self.assertIn(b"Dashboard bekijken", response.data)
             self.assertIn(b'class="permissions-matrix"', response.data)

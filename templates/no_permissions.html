@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}
+Geen toegang
+{% endblock %}
+
+{% block content %}
+<h1>Geen toegang ingesteld</h1>
+<p>Je account heeft nog geen toegang tot onderdelen van ELN.</p>
+<p>Neem contact op met een administrator om rechten aan je rol toe te laten kennen.</p>
+<a href="{{ url_for('authentication.logout') }}">Uitloggen</a>
+{% endblock %}

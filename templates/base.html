@@ -48,7 +48,7 @@
     <body>
         <div class="layout">
             <nav class="sidebar">
-                <a class="brand" href="{{ url_for('dashboard.dashboard') }}">
+                <a class="brand" href="{{ url_for(get_post_login_endpoint(session.get('role'))) }}">
                     <span class="brand-mark" aria-hidden="true">
                         <svg viewBox="0 0 32 32">
                             <path d="M5 23V5h22v18M5 23h5m12 0h5M5 23l-3 4h28l-3-4M12 27h8" />
@@ -352,6 +352,9 @@
             <ul>
                 <li>Removed searchbar and notifications while not logged in</li>
                 <li>Fixed a bug where after changing a password, an error is thrown</li>
+                <li>Revised the roles and permissions to be serversided</li>
+                <li>Fixed an issue where roles that dont have permission for the dashboard got an error</li>
+                <li>Fixed an error where double conformation messages where shown</li>
             </ul>
             <div class="release-notes-header">
                 <h2 id="releaseNotesTitle">Release notes — v0.10.0</h2>

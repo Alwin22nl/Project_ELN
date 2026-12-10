@@ -61,3 +61,29 @@ PERMISSION_KEYS = frozenset(
     for group in PERMISSION_GROUPS
     for permission in group["permissions"]
 )
+
+POST_LOGIN_DESTINATIONS = (
+    ("dashboard.view", "dashboard.dashboard"),
+    ("batch_search.page", "batch_search.batch_search"),
+    ("batch_search.quick", "batch_search.batch_search"),
+    ("test_catalog.view", "tests.tests"),
+    ("batches.manage", "sample.sample"),
+    ("products.view", "product.products"),
+    ("products.manage", "product.products"),
+    ("results.view", "overview.overview_page"),
+    ("limit_flags.view", "limit_flags.exceedances"),
+    ("change_requests.create", "change_request.create_request"),
+    ("change_requests.view_own", "change_request.my_requests"),
+    ("change_requests.review", "change_request.approvals"),
+    ("audit_logs.view", "admin.audit_logs_admin"),
+    ("limits.manage", "limits.manage_limits"),
+    ("test.rheology", "rheology.rheology"),
+    ("test.skinformation", "skinformation.skinformation"),
+    ("test.initial_tack", "initial_tack.initial_tack"),
+    ("test.density", "density.density"),
+    ("test.shore_a", "shore_a.shore_a"),
+    ("test.adhesion", "adhesion.adhesion"),
+    ("test.epdm_adhesion", "epdm_adhesion.epdm_adhesion"),
+    ("test.curability", "curability.curability"),
+    ("test.tensile", "tensile.tensile"),
+)

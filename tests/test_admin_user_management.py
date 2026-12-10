@@ -153,6 +153,7 @@ class AdminUserManagementTests(unittest.TestCase):
             with client.session_transaction() as session:
                 session["user_id"] = 17
                 session["role"] = "admin"
+                session["_flashes"] = [("success", "Confirmation appears once")]
 
             response = client.get("/admin/")
 
@@ -165,6 +166,10 @@ class AdminUserManagementTests(unittest.TestCase):
         self.assertIn(b'name="user_role"', response.data)
         self.assertIn(b'value="deactivate"', response.data)
         self.assertIn(b"Reset Password", response.data)
+        self.assertEqual(
+            response.get_data(as_text=True).count("Confirmation appears once"),
+            1
+        )
 
 
 class _AdminCursor:

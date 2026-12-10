@@ -14,16 +14,6 @@ Admin
     <a href="{{ url_for('admin.manage_permissions') }}">Rechten</a>
 </nav>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-        <div class="flash-container">
-            {% for category, message in messages %}
-                <p class="flash-message {{ category }}">{{ message }}</p>
-            {% endfor %}
-        </div>
-    {% endif %}
-{% endwith %}
-
 <table class="user-management-table">
     <thead>
         <tr>
