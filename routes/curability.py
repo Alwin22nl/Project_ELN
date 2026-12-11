@@ -66,7 +66,7 @@ def curability_repeat_page():
     _, results = service.get_prep_overview()
     repeat_candidates = [
         sample for sample in results
-        if sample["day1_removed_at"] or sample["day7_removed_at"]
+        if sample["day1_prepared_at"] or sample["day7_prepared_at"]
     ]
     raw_preparation_id = request.args.get("preparation_id")
     selected_preparation_id = request.args.get("preparation_id", type=int)
@@ -152,6 +152,36 @@ def curability_repeat(curability_preparation_id):
 
     return redirect(
         url_for("curability.curability_repeat_page")
+    )
+
+
+@curability_bp.route(
+    "/curability/discard-repeat/<int:curability_preparation_id>",
+    methods=["POST"]
+)
+@permission_required("test.curability")
+def curability_discard_repeat(curability_preparation_id):
+    try:
+        service.discard_and_repeat_curability_stages(
+            curability_preparation_id,
+            request.form,
+            session["user_id"]
+        )
+        flash(
+            "De geselecteerde stap(pen) zijn weggegooid en opnieuw ingepland.",
+            "success"
+        )
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(
+            url_for("curability.curability_repeat_page")
+        )
+
+    return redirect(
+        url_for(
+            "curability.curability_repeat_page",
+            preparation_id=curability_preparation_id
+        )
     )
 
 

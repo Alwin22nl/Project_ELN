@@ -1012,15 +1012,15 @@ body {
     border-radius: 10px;
 }
 
-.curability-retest-form {
+.curability-stage-replacement-form {
     min-width: 220px;
 }
 
-.curability-retest-form fieldset label {
+.curability-stage-replacement-form fieldset label {
     display: block;
 }
 
-.curability-retest-form input[type="checkbox"] {
+.curability-stage-replacement-form input[type="checkbox"] {
     width: auto;
 }
 

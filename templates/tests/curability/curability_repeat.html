@@ -17,8 +17,9 @@ Zettex ELN
 
 <h1>Uitharding in diepte - Herhalingen registreren</h1>
 <p>
-    Alleen batches met een actieve, uitgehaalde stap en zonder opgeslagen
-    meetresultaat kunnen worden herhaald.
+    Alleen batches met een actieve stap en zonder opgeslagen meetresultaat
+    kunnen worden herhaald. Kies hieronder of de stap al is uitgehaald of
+    vóór de geplande uithaal is weggegooid.
 </p>
 
 {% if repeat_candidates %}
@@ -55,22 +56,26 @@ Zettex ELN
         <ul>
             <li>
                 24 uur:
-                {% if selected_sample.day1_removed_at %}
+                {% if selected_sample.day1_prepared_at and selected_sample.day1_removed_at %}
                     poging {{ selected_sample.day1_attempt_number }} uitgehaald
                     {{ selected_sample.day1_removed_at.strftime('%d-%m-%Y %H:%M') }}
-                {% else %}
+                {% elif selected_sample.day1_prepared_at %}
                     poging {{ selected_sample.day1_attempt_number }} loopt sinds
                     {{ selected_sample.day1_prepared_at.strftime('%d-%m-%Y %H:%M') }}
+                {% else %}
+                    geen actieve poging
                 {% endif %}
             </li>
             <li>
                 7 dagen:
-                {% if selected_sample.day7_removed_at %}
+                {% if selected_sample.day7_prepared_at and selected_sample.day7_removed_at %}
                     poging {{ selected_sample.day7_attempt_number }} uitgehaald
                     {{ selected_sample.day7_removed_at.strftime('%d-%m-%Y %H:%M') }}
-                {% else %}
+                {% elif selected_sample.day7_prepared_at %}
                     poging {{ selected_sample.day7_attempt_number }} loopt sinds
                     {{ selected_sample.day7_prepared_at.strftime('%d-%m-%Y %H:%M') }}
+                {% else %}
+                    geen actieve poging
                 {% endif %}
             </li>
         </ul>
@@ -91,6 +96,12 @@ Zettex ELN
                                     door {{ attempt.removed_by_name }}
                                 {% endif %}
                             {% endif %}
+                            {% if attempt.discarded_at %}
+                                ; vroegtijdig weggegooid
+                                {{ attempt.discarded_at.strftime('%d-%m-%Y %H:%M') }}
+                                door {{ attempt.discarded_by_name }}:
+                                {{ attempt.discard_reason }}
+                            {% endif %}
                             {% if attempt.failed_at %}
                                 ; herhaling aangevraagd
                                 {{ attempt.failed_at.strftime('%d-%m-%Y %H:%M') }}
@@ -105,49 +116,106 @@ Zettex ELN
             {% endfor %}
         </details>
 
-        <form
-            method="POST"
-            class="curability-retest-form"
-            action="{{ url_for(
-                'curability.curability_repeat',
-                curability_preparation_id=selected_sample.curability_preparation_id
-            ) }}"
-        >
-            <fieldset>
-                <legend>Selecteer mislukte stap(pen)</legend>
-                {% if selected_sample.day1_removed_at %}
+        {% if selected_sample.day1_removed_at or selected_sample.day7_removed_at %}
+            <section class="curability-repeat-action">
+                <h3>Herhaal na uitgehaald</h3>
+                <form
+                    method="POST"
+                    class="curability-retest-form curability-stage-replacement-form"
+                    action="{{ url_for(
+                        'curability.curability_repeat',
+                        curability_preparation_id=selected_sample.curability_preparation_id
+                    ) }}"
+                >
+                    <fieldset>
+                        <legend>Selecteer mislukte stap(pen)</legend>
+                        {% if selected_sample.day1_removed_at %}
+                            <label>
+                                <input type="checkbox" name="stage[]" value="24h">
+                                Herhaal 24 uur
+                            </label>
+                        {% endif %}
+                        {% if selected_sample.day7_removed_at %}
+                            <label>
+                                <input type="checkbox" name="stage[]" value="7d">
+                                Herhaal 7 dagen
+                            </label>
+                        {% endif %}
+                    </fieldset>
+
                     <label>
-                        <input type="checkbox" name="stage[]" value="24h">
-                        Herhaal 24 uur
+                        Nieuwe startdatum en -tijd
+                        <input type="datetime-local" name="prepared_at" required>
                     </label>
-                {% endif %}
-                {% if selected_sample.day7_removed_at %}
+
                     <label>
-                        <input type="checkbox" name="stage[]" value="7d">
-                        Herhaal 7 dagen
+                        Reden voor herhaling
+                        <textarea name="reason" required></textarea>
                     </label>
-                {% endif %}
-            </fieldset>
 
-            <label>
-                Nieuwe startdatum en -tijd
-                <input type="datetime-local" name="prepared_at" required>
-            </label>
+                    <button type="submit">Plan herhaling</button>
+                </form>
+            </section>
+        {% endif %}
 
-            <label>
-                Reden voor herhaling
-                <textarea name="reason" required></textarea>
-            </label>
+        {% set day1_discardable =
+            selected_sample.day1_prepared_at and not selected_sample.day1_removed_at
+        %}
+        {% set day7_discardable =
+            selected_sample.day7_prepared_at and not selected_sample.day7_removed_at
+        %}
+        {% if day1_discardable or day7_discardable %}
+            <section class="curability-discard-repeat-action">
+                <h3>Weggooien en herhalen vóór uithalen</h3>
+                <p>
+                    Gebruik dit alleen wanneer de actieve stap vóór de geplande
+                    uithaal is weggegooid. Dit registreert geen fysieke uithaal.
+                </p>
+                <form
+                    method="POST"
+                    class="curability-discard-repeat-form curability-stage-replacement-form"
+                    action="{{ url_for(
+                        'curability.curability_discard_repeat',
+                        curability_preparation_id=selected_sample.curability_preparation_id
+                    ) }}"
+                >
+                    <fieldset>
+                        <legend>Selecteer weggegooide stap(pen)</legend>
+                        {% if day1_discardable %}
+                            <label>
+                                <input type="checkbox" name="stage[]" value="24h">
+                                Gooi 24 uur weg en herhaal
+                            </label>
+                        {% endif %}
+                        {% if day7_discardable %}
+                            <label>
+                                <input type="checkbox" name="stage[]" value="7d">
+                                Gooi 7 dagen weg en herhaal
+                            </label>
+                        {% endif %}
+                    </fieldset>
 
-            <button type="submit">Plan herhaling</button>
-        </form>
+                    <label>
+                        Nieuwe startdatum en -tijd
+                        <input type="datetime-local" name="prepared_at" required>
+                    </label>
+
+                    <label>
+                        Reden voor weggooien en herhaling
+                        <textarea name="reason" required></textarea>
+                    </label>
+
+                    <button type="submit">Weggooien en herhalen</button>
+                </form>
+            </section>
+        {% endif %}
     </section>
 {% elif repeat_candidates %}
     <p>Selecteer een batchnummer om de herhaling te registreren.</p>
 {% endif %}
 
 <script>
-document.querySelectorAll(".curability-retest-form").forEach(form => {
+document.querySelectorAll(".curability-stage-replacement-form").forEach(form => {
     const stageCheckboxes = Array.from(
         form.querySelectorAll('input[name="stage[]"]')
     );

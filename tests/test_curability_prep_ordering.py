@@ -33,6 +33,8 @@ class CurabilityPrepOrderingTests(unittest.TestCase):
             CurabilityRepository().get_prep_list()
 
         ordering = cursor.query.split("ORDER BY", 1)[1]
+        self.assertIn("attempt_24h.discarded_at IS NULL", cursor.query)
+        self.assertIn("attempt_7d.discarded_at IS NULL", cursor.query)
         self.assertIn(
             "WHEN attempt_24h.removed_at IS NULL THEN 0",
             ordering

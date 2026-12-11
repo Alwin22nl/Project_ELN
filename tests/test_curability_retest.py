@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import call, patch
 
 from config.permissions import PERMISSION_KEYS
@@ -69,6 +70,34 @@ class CurabilityRetestServiceTests(unittest.TestCase):
             )
         )
 
+    def test_early_discard_uses_the_same_required_replacement_details(self):
+        repository = _RecordingRepeatRepository()
+        service = CurabilityService(repository)
+        start_time = datetime(2026, 5, 1, 10, 30)
+
+        service.discard_and_repeat_curability_stages(
+            12,
+            _Form(
+                {
+                    "reason": "Discarded before the 7-day check.",
+                    "prepared_at": "2026-05-01T10:30"
+                },
+                {"stage[]": ["7d"]}
+            ),
+            7
+        )
+
+        self.assertEqual(
+            repository.discard_call,
+            (
+                12,
+                ["7d"],
+                "Discarded before the 7-day check.",
+                start_time,
+                7
+            )
+        )
+
 
 class CurabilityRetestRepositoryTests(unittest.TestCase):
     def test_repeating_one_stage_keeps_the_other_stage_untouched(self):
@@ -123,6 +152,90 @@ class CurabilityRetestRepositoryTests(unittest.TestCase):
             for query, _ in connection.cursor_value.executed
         ))
 
+    def test_early_discard_records_reason_and_replaces_only_selected_stage(self):
+        connection = _FakeConnection(
+            active_attempts={
+                "24h": (401, 1, None, None),
+                "7d": (402, 3, None, None)
+            }
+        )
+        prepared_at = datetime(2026, 5, 1, 10, 30)
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            CurabilityRepository().discard_and_repeat_curability_stages(
+                12,
+                ["24h"],
+                "Discarded before the check.",
+                prepared_at,
+                7
+            )
+
+        updates = [
+            params
+            for query, params in connection.cursor_value.executed
+            if "UPDATE curability_stage_attempt" in query
+        ]
+        inserts = [
+            params
+            for query, params in connection.cursor_value.executed
+            if "INSERT INTO curability_stage_attempt" in query
+        ]
+        self.assertEqual(
+            updates,
+            [(7, "Discarded before the check.", 401)]
+        )
+        self.assertEqual(
+            inserts,
+            [(12, "24h", 2, prepared_at, 7)]
+        )
+        self.assertTrue(connection.committed)
+
+    def test_early_discard_is_rejected_if_any_selected_stage_was_removed(self):
+        connection = _FakeConnection(
+            active_attempts={
+                "24h": (401, 1, None, None),
+                "7d": (402, 1, datetime(2026, 5, 1, 10, 0), None)
+            }
+        )
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "nog niet is uitgehaald"):
+                CurabilityRepository().discard_and_repeat_curability_stages(
+                    12,
+                    ["24h", "7d"],
+                    "Discarded early.",
+                    datetime(2026, 5, 1, 10, 30),
+                    7
+                )
+
+        self.assertTrue(connection.rolled_back)
+        self.assertFalse(connection.committed)
+
+    def test_early_discard_is_rejected_after_final_result_is_saved(self):
+        connection = _FakeConnection(result_exists=True)
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "opgeslagen resultaat"):
+                CurabilityRepository().discard_and_repeat_curability_stages(
+                    12,
+                    ["24h"],
+                    "Discarded before the check.",
+                    datetime(2026, 5, 1, 10, 30),
+                    7
+                )
+
+        self.assertTrue(connection.rolled_back)
+        self.assertFalse(any(
+            "UPDATE curability_stage_attempt" in query
+            for query, _ in connection.cursor_value.executed
+        ))
+
     def test_result_submission_requires_both_active_stages_complete(self):
         connection = _FakeConnection(completed_stages=["7d"])
         result = CurabilityTest(
@@ -145,6 +258,10 @@ class CurabilityRetestRepositoryTests(unittest.TestCase):
                 CurabilityRepository().add_results([result])
 
         self.assertTrue(connection.rolled_back)
+        self.assertTrue(any(
+            "discarded_at IS NULL" in query
+            for query, _ in connection.cursor_value.executed
+        ))
         self.assertFalse(any(
             "INSERT INTO curability" in query
             for query, _ in connection.cursor_value.executed
@@ -188,6 +305,37 @@ class CurabilityRemovalRepositoryTests(unittest.TestCase):
         self.assertTrue(connection.committed)
 
 
+class CurabilityDiscardMigrationTests(unittest.TestCase):
+    def test_discard_is_separate_from_removal_and_excluded_from_active_index(self):
+        migration_path = (
+            Path(__file__).resolve().parents[1]
+            / "Database"
+            / "migrations"
+            / "012_curability_early_discard.sql"
+        )
+        migration_sql = " ".join(
+            migration_path.read_text(encoding="utf-8").lower().split()
+        )
+
+        self.assertIn(
+            "add column discarded_at timestamp without time zone",
+            migration_sql
+        )
+        self.assertIn(
+            "add column discarded_by integer references users(user_id)",
+            migration_sql
+        )
+        self.assertIn("add column discard_reason text", migration_sql)
+        self.assertIn(
+            "removed_at is null and failed_at is null",
+            migration_sql
+        )
+        self.assertIn(
+            "where failed_at is null and discarded_at is null",
+            migration_sql
+        )
+
+
 class CurabilityRetestDashboardTests(unittest.TestCase):
     def test_dashboard_uses_active_stage_attempts_for_status(self):
         repository = DashboardRepository()
@@ -198,6 +346,7 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
 
                 self.assertIn("curability_stage_attempt", cursor.query)
                 self.assertIn("failed_at IS NULL", cursor.query)
+                self.assertIn("discarded_at IS NULL", cursor.query)
                 self.assertNotIn(
                     "curability_preparation.removed_24h_at",
                     cursor.query
@@ -240,7 +389,7 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
         self.assertNotIn(b'class="curability-retest-form"', response.data)
         self.assertNotIn(b"uit de oven", response.data.lower())
 
-    def test_repeat_page_only_lists_batches_eligible_for_repeat(self):
+    def test_repeat_page_lists_all_batches_with_active_stages(self):
         import app as app_module
 
         with mock_active_user_access(), patch(
@@ -260,11 +409,12 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"B-55", response.data)
-        self.assertNotIn(b"B-99", response.data)
+        self.assertIn(b"B-99", response.data)
         self.assertIn(b'name="preparation_id"', response.data)
         self.assertIn(b'value="12"', response.data)
-        self.assertNotIn(b'value="13"', response.data)
+        self.assertIn(b'value="13"', response.data)
         self.assertNotIn(b'class="curability-retest-form"', response.data)
+        self.assertNotIn(b'class="curability-discard-repeat-form', response.data)
         self.assertIn(b"Selecteer een batchnummer", response.data)
         self.assertEqual(overview_response.status_code, 200)
         self.assertIn(
@@ -294,13 +444,58 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"B-55", response.data)
         self.assertIn(b"Failed inspection", response.data)
-        self.assertIn(b'class="curability-retest-form"', response.data)
-        self.assertIn(b'value="7d"', response.data)
-        self.assertNotIn(b'value="24h"', response.data)
+        self.assertIn(b"Discarded before the 7-day check.", response.data)
+        self.assertIn(
+            b'class="curability-retest-form curability-stage-replacement-form"',
+            response.data
+        )
+        self.assertIn(b'class="curability-discard-repeat-form', response.data)
+        normal_form = response.data.split(
+            b'class="curability-retest-form curability-stage-replacement-form"',
+            1
+        )[1].split(b"</form>", 1)[0]
+        discard_form = response.data.split(
+            b'class="curability-discard-repeat-form curability-stage-replacement-form"',
+            1
+        )[1].split(b"</form>", 1)[0]
+        self.assertIn(b'value="7d"', normal_form)
+        self.assertNotIn(b'value="24h"', normal_form)
+        self.assertIn(b'value="24h"', discard_form)
+        self.assertNotIn(b'value="7d"', discard_form)
         self.assertRegex(
             response.get_data(as_text=True),
             r'<option\s+value="12"\s+selected'
         )
+
+    def test_selected_active_batch_can_be_discarded_before_removal(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], _prep_results(datetime.now()))
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get(
+                "/test/curability/curability_repeat?preparation_id=13"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'class="curability-discard-repeat-form', response.data)
+        self.assertNotIn(b'class="curability-retest-form"', response.data)
+        discard_form = response.data.split(
+            b'class="curability-discard-repeat-form curability-stage-replacement-form"',
+            1
+        )[1].split(b"</form>", 1)[0]
+        self.assertIn(b'value="24h"', discard_form)
+        self.assertIn(b'value="7d"', discard_form)
+        self.assertIn(b"Weggooien en herhalen", discard_form)
 
     def test_invalid_or_unavailable_batch_selection_shows_no_form(self):
         import app as app_module
@@ -318,7 +513,7 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
                 session["role"] = "admin"
 
             response = client.get(
-                "/test/curability/curability_repeat?preparation_id=13"
+                "/test/curability/curability_repeat?preparation_id=999"
             )
             malformed_response = client.get(
                 "/test/curability/curability_repeat?preparation_id=invalid"
@@ -384,6 +579,37 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
         )
         submit_repeat.assert_called_once()
 
+    def test_early_discard_submission_returns_to_selected_batch(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.discard_and_repeat_curability_stages"
+        ) as submit_discard:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.post(
+                "/test/curability/discard-repeat/12",
+                data={
+                    "stage[]": ["7d"],
+                    "prepared_at": "2026-05-01T10:30",
+                    "reason": "Discarded early."
+                }
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            response.location.endswith(
+                "/test/curability/curability_repeat?preparation_id=12"
+            )
+        )
+        submit_discard.assert_called_once()
+
     def test_dashboard_stage_removal_returns_to_dashboard_safely(self):
         import app as app_module
 
@@ -445,6 +671,32 @@ class CurabilityRetestDashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         remove_stage.assert_not_called()
 
+    def test_early_discard_requires_curability_permission(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"dashboard.view"}
+        ), patch(
+            "routes.curability.service.discard_and_repeat_curability_stages"
+        ) as discard_repeat:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "dashboard-only"
+
+            response = client.post(
+                "/test/curability/discard-repeat/12",
+                data={
+                    "stage[]": ["24h"],
+                    "prepared_at": "2026-05-01T10:30",
+                    "reason": "Discarded early."
+                }
+            )
+
+        self.assertEqual(response.status_code, 403)
+        discard_repeat.assert_not_called()
+
 
 def _prep_results(now):
     return [{
@@ -454,7 +706,7 @@ def _prep_results(now):
         "display_name": "B-55",
         "product_name": "Product A",
         "prepared_date": now,
-        "day1_attempt_number": 2,
+        "day1_attempt_number": 3,
         "day1_prepared_at": now,
         "day1_removed_at": None,
         "day7_attempt_number": 1,
@@ -467,6 +719,9 @@ def _prep_results(now):
                 "prepared_by_name": "Operator A",
                 "removed_at": now,
                 "removed_by_name": "Operator A",
+                "discarded_at": None,
+                "discarded_by_name": None,
+                "discard_reason": None,
                 "failed_at": now,
                 "failed_by_name": "Operator B",
                 "repeat_reason": "Failed inspection"
@@ -476,6 +731,21 @@ def _prep_results(now):
                 "prepared_by_name": "Operator B",
                 "removed_at": None,
                 "removed_by_name": None,
+                "discarded_at": now,
+                "discarded_by_name": "Operator B",
+                "discard_reason": "Discarded before the 7-day check.",
+                "failed_at": None,
+                "failed_by_name": None,
+                "repeat_reason": None
+            }, {
+                "attempt_number": 3,
+                "prepared_at": now,
+                "prepared_by_name": "Operator B",
+                "removed_at": None,
+                "removed_by_name": None,
+                "discarded_at": None,
+                "discarded_by_name": None,
+                "discard_reason": None,
                 "failed_at": None,
                 "failed_by_name": None,
                 "repeat_reason": None
@@ -486,6 +756,9 @@ def _prep_results(now):
                 "prepared_by_name": "Operator A",
                 "removed_at": now,
                 "removed_by_name": "Operator A",
+                "discarded_at": None,
+                "discarded_by_name": None,
+                "discard_reason": None,
                 "failed_at": None,
                 "failed_by_name": None,
                 "repeat_reason": None
@@ -504,7 +777,34 @@ def _prep_results(now):
         "day7_attempt_number": 1,
         "day7_prepared_at": now,
         "day7_removed_at": None,
-        "attempt_history": {"24h": [], "7d": []}
+        "attempt_history": {
+            "24h": [{
+                "attempt_number": 1,
+                "prepared_at": now,
+                "prepared_by_name": "Operator A",
+                "removed_at": None,
+                "removed_by_name": None,
+                "discarded_at": None,
+                "discarded_by_name": None,
+                "discard_reason": None,
+                "failed_at": None,
+                "failed_by_name": None,
+                "repeat_reason": None
+            }],
+            "7d": [{
+                "attempt_number": 1,
+                "prepared_at": now,
+                "prepared_by_name": "Operator A",
+                "removed_at": None,
+                "removed_by_name": None,
+                "discarded_at": None,
+                "discarded_by_name": None,
+                "discard_reason": None,
+                "failed_at": None,
+                "failed_by_name": None,
+                "repeat_reason": None
+            }]
+        }
     }]
 
 
@@ -520,6 +820,7 @@ class _Form(dict):
 class _RecordingRepeatRepository:
     def __init__(self):
         self.call = None
+        self.discard_call = None
 
     def repeat_curability_stages(
         self,
@@ -537,18 +838,36 @@ class _RecordingRepeatRepository:
             operator_id
         )
 
+    def discard_and_repeat_curability_stages(
+        self,
+        preparation_id,
+        stages,
+        reason,
+        prepared_at,
+        operator_id
+    ):
+        self.discard_call = (
+            preparation_id,
+            stages,
+            reason,
+            prepared_at,
+            operator_id
+        )
+
 
 class _FakeConnection:
     def __init__(
         self,
         result_exists=False,
         completed_stages=None,
-        removal_due=True
+        removal_due=True,
+        active_attempts=None
     ):
         self.cursor_value = _FakeCursor(
             result_exists,
             completed_stages or [],
-            removal_due
+            removal_due,
+            active_attempts or {}
         )
         self.committed = False
         self.rolled_back = False
@@ -567,10 +886,17 @@ class _FakeConnection:
 
 
 class _FakeCursor:
-    def __init__(self, result_exists, completed_stages, removal_due):
+    def __init__(
+        self,
+        result_exists,
+        completed_stages,
+        removal_due,
+        active_attempts
+    ):
         self.result_exists = result_exists
         self.completed_stages = completed_stages
         self.removal_due = removal_due
+        self.active_attempts = active_attempts
         self.executed = []
         self.fetchone_result = None
         self.fetchall_result = []
@@ -591,6 +917,15 @@ class _FakeCursor:
             in normalized_query
         ):
             self.fetchone_result = (401, None, self.removal_due)
+        elif (
+            "select curability_stage_attempt_id, attempt_number, removed_at, discarded_at"
+            in normalized_query
+        ):
+            stage = params[1]
+            self.fetchone_result = self.active_attempts.get(
+                stage,
+                (401, 1, None, None)
+            )
         elif (
             "select curability_stage_attempt_id, attempt_number, removed_at"
             in normalized_query

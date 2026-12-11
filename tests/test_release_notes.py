@@ -38,6 +38,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"moves to the next form field", response.data)
         self.assertIn(b"Curability temperature and RH fields", response.data)
         self.assertIn(b"Curability repeats use a separate page", response.data)
+        self.assertIn(b"Active 24-hour and 7-day Curability stages can be discarded", response.data)
         self.assertIn(b"A compact inline button lets technicians", response.data)
         self.assertIn(b"Dashboard task sections refresh automatically every 30 seconds", response.data)
         self.assertIn(b"form_enter_navigation.js", response.data)

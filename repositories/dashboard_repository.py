@@ -67,11 +67,13 @@ class DashboardRepository:
                     curability_prep.curability_preparation_id
                 AND attempt_24h.stage = '24h'
                 AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
                 LEFT JOIN curability_stage_attempt AS attempt_7d
                 ON attempt_7d.curability_preparation_id =
                     curability_prep.curability_preparation_id
                 AND attempt_7d.stage = '7d'
                 AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
             ) curability_schedule
@@ -523,11 +525,13 @@ class DashboardRepository:
                     curability_prep.curability_preparation_id
                 AND attempt_24h.stage = '24h'
                 AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
                 LEFT JOIN curability_stage_attempt AS attempt_7d
                 ON attempt_7d.curability_preparation_id =
                     curability_prep.curability_preparation_id
                 AND attempt_7d.stage = '7d'
                 AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 LEFT JOIN curability
                 ON curability.sample_id = samples.sample_id
                 AND curability.afterstorage_id IS NULL
@@ -577,11 +581,13 @@ class DashboardRepository:
                     curability_prep.curability_preparation_id
                 AND attempt_24h.stage = '24h'
                 AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
                 LEFT JOIN curability_stage_attempt AS attempt_7d
                 ON attempt_7d.curability_preparation_id =
                     curability_prep.curability_preparation_id
                 AND attempt_7d.stage = '7d'
                 AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 WHERE
                 after_storage.removed_from_oven IS NOT NULL
                 ) curability_as_tasks 

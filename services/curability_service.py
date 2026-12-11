@@ -74,6 +74,34 @@ class CurabilityService:
         form,
         operator_id
     ):
+        stages, reason, prepared_at = self._parse_stage_replacement(form)
+
+        self.repository.repeat_curability_stages(
+            curability_preparation_id,
+            stages,
+            reason,
+            prepared_at,
+            operator_id
+        )
+
+    def discard_and_repeat_curability_stages(
+        self,
+        curability_preparation_id,
+        form,
+        operator_id
+    ):
+        stages, reason, prepared_at = self._parse_stage_replacement(form)
+
+        self.repository.discard_and_repeat_curability_stages(
+            curability_preparation_id,
+            stages,
+            reason,
+            prepared_at,
+            operator_id
+        )
+
+    @staticmethod
+    def _parse_stage_replacement(form):
         stages = form.getlist("stage[]")
         allowed_stages = {"24h", "7d"}
         if not stages:
@@ -95,13 +123,7 @@ class CurabilityService:
         except (KeyError, TypeError, ValueError):
             raise ValueError("Voer een geldige startdatum en -tijd in.")
 
-        self.repository.repeat_curability_stages(
-            curability_preparation_id,
-            stages,
-            reason,
-            prepared_at,
-            operator_id
-        )
+        return stages, reason, prepared_at
 
     def submit_test_result(self, form, operator_id):
         sample_ids = form.getlist("sample_id[]")
