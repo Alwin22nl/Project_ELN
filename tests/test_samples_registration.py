@@ -254,7 +254,8 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertIn(b'disabled', response.data)
         self.assertIn(b'Selecteer product...', response.data)
         self.assertIn(b'name="mix_batch_id"', response.data)
-        self.assertIn(b'activateTab("create", false);', response.data)
+        self.assertIn(b'data-active-tab="create"', response.data)
+        self.assertIn(b'data-mix-batches-url="/get_mix_batches"', response.data)
 
     def test_karl_fischer_has_its_own_page_and_layout(self):
         import app as app_module

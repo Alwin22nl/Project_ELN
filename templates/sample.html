@@ -7,7 +7,12 @@ Batchbeheer
 {% block content %}
 <h1>Koker Management</h1>
 
-<nav class="batch-tabs" role="tablist" aria-label="Batchregistratie">
+<nav
+    class="batch-tabs"
+    role="tablist"
+    aria-label="Batchregistratie"
+    data-active-tab="{{ active_tab }}"
+>
     <button
         type="button"
         class="batch-tab {% if active_tab == 'create' %}active{% endif %}"
@@ -77,6 +82,7 @@ Batchbeheer
                 <select
                     id="mix_batch_id"
                     name="mix_batch_id"
+                    data-mix-batches-url="{{ url_for('sample.get_mix_batches') }}"
                     data-selected-mix-batch="{{ form_data.get('mix_batch_id', '') }}"
                 >
                     <option value="">Automatisch koppelen indien mogelijk</option>
@@ -224,7 +230,10 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    activateTab({{ active_tab|tojson }}, false);
+    activateTab(
+        document.querySelector(".batch-tabs").dataset.activeTab,
+        false
+    );
 
     const appendProductSelect = document.getElementById("append_product");
     const sampleSelect = document.getElementById("append_sample");
@@ -278,7 +287,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
 
             fetch(
-                "{{ url_for('sample.get_mix_batches') }}"
+                mixBatchSelect.dataset.mixBatchesUrl
                 + "?product_id="
                 + encodeURIComponent(productId)
             )
