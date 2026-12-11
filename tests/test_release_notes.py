@@ -36,6 +36,7 @@ class ReleaseNotesTests(unittest.TestCase):
             response.data
         )
         self.assertIn(b"moves to the next form field", response.data)
+        self.assertIn(b"Curability temperature and RH fields", response.data)
         self.assertIn(b"form_enter_navigation.js", response.data)
         self.assertIn(b'class="global-search-submit"', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)
