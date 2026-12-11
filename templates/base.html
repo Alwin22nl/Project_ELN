@@ -268,7 +268,7 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.10.1
+                        v0.11.0
                     </button>
                 </div>
             </nav>
@@ -346,7 +346,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.1</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.11.0</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -357,6 +357,42 @@
                 </button>
             </div>
             <ul>
+                <li>
+                    Added a dedicated Karl-Fischer page for registering mix
+                    batches and reviewing recent results, accessible through
+                    the water-droplet navigation icon.
+                </li>
+                <li>
+                    Mix-batch registration records the batch number, product,
+                    mix date, initial weight, initial VTMO, moisture (ppm),
+                    and remarks.
+                </li>
+                <li>
+                    VTMO to add is calculated as
+                    0.0000054815 × (moisture ppm + 500) × initial weight,
+                    rounded to the nearest 0.5 kg. The page also shows total
+                    VTMO and the new total weight.
+                </li>
+                <li>
+                    Initial VTMO is included in total VTMO but is not added
+                    again to the weight, because it is already part of the
+                    initial weight.
+                </li>
+                <li>
+                    Mix batches can be linked to test batches automatically
+                    when there is one matching batch, or selected manually
+                    when needed. Test batches can be registered as they arrive,
+                    and batches without a mix can remain unlinked.
+                </li>
+                <li>
+                    Recent mix batches show their linked test batches in a
+                    scrollable results table.
+                </li>
+            </ul>
+            <div class="release-notes-header">
+                <h2>Release notes — v0.10.1</h2>
+            </div>
+            <ul>
                 <li>Removed searchbar and notifications while not logged in</li>
                 <li>Fixed a bug where after changing a password, an error is thrown</li>
                 <li>Revised the roles and permissions to be serversided</li>
@@ -364,7 +400,7 @@
                 <li>Fixed an error where double conformation messages where shown</li>
             </ul>
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.0</h2>
+                <h2>Release notes — v0.10.0</h2>
             </div>
             <ul>
                 <li>Complete modernization of the ELN interface.</li>
