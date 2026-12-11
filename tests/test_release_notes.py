@@ -15,6 +15,9 @@ class ReleaseNotesTests(unittest.TestCase):
         ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={}
+        ), patch(
+            "routes.dashboard.skinformation_repository.has_active_draft",
+            return_value=False
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
@@ -26,11 +29,24 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
+        self.assertIn(b"v0.10.3", response.data)
         self.assertIn(b"v0.10.2", response.data)
         self.assertIn(b"v0.10.1", response.data)
         self.assertIn(b"v0.10.0", response.data)
         self.assertIn(b'<dialog', response.data)
-        self.assertIn(b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.2', response.data)
+        self.assertIn(
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.3',
+            response.data
+        )
+        self.assertIn(b"moves to the next form field", response.data)
+        self.assertIn(b"Curability temperature and RH fields", response.data)
+        self.assertIn(b"Curability repeats use a separate page", response.data)
+        self.assertIn(b"Active 24-hour and 7-day Curability stages can be discarded", response.data)
+        self.assertIn(b"A compact inline button lets technicians", response.data)
+        self.assertIn(b"Dashboard task sections refresh automatically every 30 seconds", response.data)
+        self.assertIn(b"Huidvorming measurements are automatically saved", response.data)
+        self.assertIn(b"form_enter_navigation.js", response.data)
+        self.assertIn(b'class="global-search-submit"', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)
         self.assertIn(b"Renamed the Shore A test to Hardheid", response.data)
         self.assertIn(b"fixed 50 ml volume", response.data)

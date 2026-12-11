@@ -20,6 +20,12 @@ class LoginLandingPageTests(unittest.TestCase):
             "must_change_password": False,
         }
 
+    def test_login_page_keeps_enter_login_behavior(self):
+        response = self.client.get("/login")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"form_enter_navigation.js", response.data)
+
     def test_dashboard_permission_keeps_dashboard_as_login_landing_page(self):
         with patch(
             "routes.authentication.service.authenticate",

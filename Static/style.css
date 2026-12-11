@@ -300,6 +300,7 @@ body {
 .timer-box {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 14px;
     flex: 0 0 auto;
     width: auto;
@@ -330,6 +331,17 @@ body {
 .timer-buttons button {
     width: auto;
     white-space: nowrap;
+}
+
+#timer-status {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+#draft-stale-warning {
+    color: #a1252d;
+    font-weight: 600;
 }
 
 @media (max-width: 1050px) {
@@ -597,6 +609,34 @@ body {
     padding:6px;
     border-bottom:1px solid #ddd;
 }
+
+.dashboard-curability-action {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+.dashboard-curability-action-label {
+    white-space: nowrap;
+}
+
+.dashboard-curability-removal-form {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+}
+
+.dashboard-curability-removal-button {
+    width: auto;
+    margin: 0;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
 .dashboard-card a {
     text-decoration: none;
     color: inherit;
@@ -954,6 +994,46 @@ body {
 .curability-selection-item button {
     width: auto;
     margin: 0;
+}
+
+.curability-repeat-batch-select {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    max-width: 720px;
+    margin-bottom: 24px;
+}
+
+.curability-repeat-batch-select label {
+    grid-column: 1 / -1;
+}
+
+.curability-repeat-batch-select select {
+    width: 100%;
+}
+
+.curability-repeat-batch-select button {
+    width: auto;
+}
+
+.curability-repeat-selection {
+    max-width: 900px;
+    padding: 20px;
+    background: white;
+    border-radius: 10px;
+}
+
+.curability-stage-replacement-form {
+    min-width: 220px;
+}
+
+.curability-stage-replacement-form fieldset label {
+    display: block;
+}
+
+.curability-stage-replacement-form input[type="checkbox"] {
+    width: auto;
 }
 
 /* =========================
@@ -1837,6 +1917,29 @@ html[data-sidebar-theme="yellow"] .sidebar {
     stroke: #526780;
     stroke-linecap: round;
     stroke-width: 2;
+}
+
+.global-search-submit {
+    display: grid;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+
+.global-search-submit:hover {
+    background: #eef3fa;
+}
+
+.global-search-submit:focus-visible {
+    outline: 2px solid #64a9ed;
+    outline-offset: 1px;
 }
 
 .global-search input {

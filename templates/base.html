@@ -150,7 +150,13 @@
                     class="nav-link {% if request.endpoint == 'batch_search.batch_search' %}active{% endif %}"
                     href="{{ url_for('batch_search.batch_search') }}"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    <button
+                        class="global-search-submit"
+                        type="submit"
+                        aria-label="Zoeken"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    </button>
                     <span>Batch Zoeken</span>
                 </a>
                 {% endif %}
@@ -261,7 +267,7 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.10.2
+                        v0.10.3
                     </button>
                 </div>
             </nav>
@@ -339,7 +345,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.2</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.10.3</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -348,6 +354,42 @@
                     >
                     ×
                 </button>
+            </div>
+            <ul>
+                    <li>
+                        Pressing Enter now moves to the next form field instead
+                        of submitting; forms save only when their submit button
+                        is explicitly activated. Login behavior is unchanged.
+                    </li>
+                    <li>
+                        Curability temperature and RH fields insert “ ± ”
+                        when Space is pressed.
+                    </li>
+                    <li>
+                        Curability repeats use a separate page with an eligible-batch dropdown.
+                        Choose the stage to repeat, enter a reason and start time, and retain
+                        attempt history. Saved results cannot be repeated.
+                    </li>
+                    <li>
+                        Active 24-hour and 7-day Curability stages can be discarded and
+                        re-prepared independently; discard details are recorded separately
+                        from physical removal.
+                    </li>
+                    <li>
+                        A compact inline button lets technicians mark due Curability stages as
+                        uitgehaald from the dashboard; the schedule refreshes after removal.
+                    </li>
+                    <li>
+                        Dashboard task sections refresh automatically every 30 seconds; the
+                        After Storage section and its form state are preserved.
+                    </li>
+                    <li>
+                        Huidvorming measurements are automatically saved as a technician-specific
+                        draft. Resume from the dashboard, with the timer continuing while away.
+                    </li>
+            </ul>
+            <div class="release-notes-header">
+                    <h2>Release notes — v0.10.2</h2>
             </div>
             <ul>
                 <li>Standardized displayed labels for temperature, humidity, skin formation, and viscosity in Dutch.</li>
@@ -740,4 +782,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 </script>
+{% if request.endpoint != "authentication.login" %}
+<script src="{{ url_for('static', filename='js/form_enter_navigation.js') }}"></script>
+{% endif %}
 </html>

@@ -97,52 +97,23 @@ Zettex ELN
                 </tr>
             </thead>
 
-
             <tbody>
-
                 {% for sample in results %}
-
                     <tr>
-
+                        <td>{{ sample.display_name }}</td>
+                        <td>{{ sample.product_name }}</td>
+                        <td>{{ sample.prepared_date.strftime('%d-%m-%Y %H:%M') }}</td>
                         <td>
-                            {{ sample.display_name }}
-                        </td>
-
-
-                        <td>
-                            {{ sample.product_name }}
-                        </td>
-
-
-                        <td>
-                            {{ sample.prepared_date.strftime('%d-%m-%Y %H:%M') }}
-                        </td>
-
-
-                        <td>
-
-                            {% set hours_passed =
-                                ((now - sample.prepared_date).total_seconds() / 3600)
-                            %}
-
-
-                            <!-- 24 HOUR SAMPLE -->
-                            {% if sample.removed_24h_at is none %}
-
+                            {% if sample.day1_removed_at is none %}
+                                {% set hours_passed =
+                                    ((now - sample.day1_prepared_at).total_seconds() / 3600)
+                                %}
                                 {% if hours_passed < 24 %}
-
-                                    <button disabled>
-                                        Haal 24h uit
-                                    </button>
-
+                                    <button disabled>Uithalen (24 uur)</button>
                                     <br>
-
-                                    Uithalen in:
-
-                                    {{ ((24 - hours_passed) // 1)|int }}h
-
+                                    Uithalen over:
+                                    {{ ((24 - hours_passed) // 1)|int }}u
                                 {% else %}
-
                                     <form
                                         method="POST"
                                         action="{{ url_for(
@@ -150,32 +121,19 @@ Zettex ELN
                                             curability_preparation_id=sample.curability_preparation_id
                                         ) }}"
                                     >
-                                        <button type="submit">
-                                            Haal 24h uit
-                                        </button>
+                                        <button type="submit">Uithalen (24 uur)</button>
                                     </form>
-
                                 {% endif %}
-
-
-
-                            <!-- 7 DAY SAMPLE -->
-                            {% elif sample.removed_7d_at is none %}
-
+                            {% elif sample.day7_removed_at is none %}
+                                {% set hours_passed =
+                                    ((now - sample.day7_prepared_at).total_seconds() / 3600)
+                                %}
                                 {% if hours_passed < 168 %}
-
-                                    <button disabled>
-                                        Haal 7 dagen uit
-                                    </button>
-
+                                    <button disabled>Uithalen (7 dagen)</button>
                                     <br>
-
-                                    Uithalen in:
-
+                                    Uithalen over:
                                     {{ ((168 - hours_passed) // 24)|int }}d
-
                                 {% else %}
-
                                     <form
                                         method="POST"
                                         action="{{ url_for(
@@ -183,35 +141,19 @@ Zettex ELN
                                             curability_preparation_id=sample.curability_preparation_id
                                         ) }}"
                                     >
-                                        <button type="submit">
-                                            Haal 7 dagen uit
-                                        </button>
+                                        <button type="submit">Uithalen (7 dagen)</button>
                                     </form>
-
                                 {% endif %}
-
-
                             {% else %}
-
                                 Klaar voor opmeten
-
                             {% endif %}
-
                         </td>
-
                     </tr>
-
-
                 {% else %}
-
                     <tr>
-                        <td colspan="4">
-                            Geen ingezette batches gevonden.
-                        </td>
+                        <td colspan="4">Geen ingezette batches gevonden.</td>
                     </tr>
-
                 {% endfor %}
-
             </tbody>
 
         </table>
