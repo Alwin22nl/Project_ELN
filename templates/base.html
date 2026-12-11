@@ -150,7 +150,13 @@
                     class="nav-link {% if request.endpoint == 'batch_search.batch_search' %}active{% endif %}"
                     href="{{ url_for('batch_search.batch_search') }}"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    <button
+                        class="global-search-submit"
+                        type="submit"
+                        aria-label="Zoeken"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    </button>
                     <span>Batch Zoeken</span>
                 </a>
                 {% endif %}
@@ -261,7 +267,7 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.10.2
+                        v0.10.3
                     </button>
                 </div>
             </nav>
@@ -339,7 +345,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.2</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.10.3</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -348,6 +354,16 @@
                     >
                     ×
                 </button>
+            </div>
+            <ul>
+                    <li>
+                        Pressing Enter now moves to the next form field instead
+                        of submitting; forms save only when their submit button
+                        is explicitly activated. Login behavior is unchanged.
+                    </li>
+            </ul>
+            <div class="release-notes-header">
+                    <h2>Release notes — v0.10.2</h2>
             </div>
             <ul>
                 <li>Standardized displayed labels for temperature, humidity, skin formation, and viscosity in Dutch.</li>
@@ -740,4 +756,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 </script>
+{% if request.endpoint != "authentication.login" %}
+<script src="{{ url_for('static', filename='js/form_enter_navigation.js') }}"></script>
+{% endif %}
 </html>

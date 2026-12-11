@@ -26,11 +26,18 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
+        self.assertIn(b"v0.10.3", response.data)
         self.assertIn(b"v0.10.2", response.data)
         self.assertIn(b"v0.10.1", response.data)
         self.assertIn(b"v0.10.0", response.data)
         self.assertIn(b'<dialog', response.data)
-        self.assertIn(b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.2', response.data)
+        self.assertIn(
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.3',
+            response.data
+        )
+        self.assertIn(b"moves to the next form field", response.data)
+        self.assertIn(b"form_enter_navigation.js", response.data)
+        self.assertIn(b'class="global-search-submit"', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)
         self.assertIn(b"Renamed the Shore A test to Hardheid", response.data)
         self.assertIn(b"fixed 50 ml volume", response.data)
