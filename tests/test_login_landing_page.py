@@ -52,6 +52,22 @@ class LoginLandingPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.headers["Location"], "/batch_search")
 
+    def test_karl_fischer_permission_redirects_to_karl_fischer(self):
+        with patch(
+            "routes.authentication.service.authenticate",
+            return_value=self._authenticated_user("QC")
+        ), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"karl_fischer.manage"}
+        ):
+            response = self.client.post(
+                "/login",
+                data={"username": "sales-user", "password": "password"}
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/mix_batches")
+
     def test_role_without_page_permissions_gets_clear_landing_page(self):
         with patch(
             "routes.authentication.service.authenticate",

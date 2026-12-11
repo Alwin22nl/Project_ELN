@@ -90,13 +90,12 @@ class SampleRepository:
             cursor.close()
             connection.close()
 
-    def get_recent_mix_batches(self, limit=25):
+    def get_recent_mix_batches(self, limit=200, product_id=None):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
         try:
-            cursor.execute(
-                """
+            query = """
                 SELECT
                     mix_batches.mix_batch_id,
                     mix_batches.batch_nr,
@@ -118,12 +117,21 @@ class SampleRepository:
                     ON products.product_id = mix_batches.product_id
                 LEFT JOIN samples
                     ON samples.mix_batch_id = mix_batches.mix_batch_id
+                """
+            parameters = []
+            if product_id is not None:
+                query += """
+                WHERE mix_batches.product_id = %s
+                """
+                parameters.append(product_id)
+
+            query += """
                 GROUP BY mix_batches.mix_batch_id, products.product_name
                 ORDER BY mix_batches.mix_batch_id DESC
                 LIMIT %s
-                """,
-                (limit,)
-            )
+                """
+            parameters.append(limit)
+            cursor.execute(query, tuple(parameters))
 
             return cursor.fetchall()
 

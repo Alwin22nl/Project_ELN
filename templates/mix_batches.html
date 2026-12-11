@@ -13,7 +13,10 @@ Karl-Fischer
             Registreer de mixgegevens. Testbatches worden pas bij aankomst
             in het laboratorium via de batchpagina aangemaakt.
         </p>
-        <form action="{{ url_for('sample.mix_batches') }}" method="POST">
+        <form
+            action="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
+            method="POST"
+        >
             <label for="mix-batch-number">Mix-batchnummer</label>
             <input
                 id="mix-batch-number"
@@ -90,16 +93,6 @@ Karl-Fischer
                 Vul gewicht en vochtgehalte in
             </output>
 
-            <label for="total-vtmo">VTMO totaal (kg)</label>
-            <output id="total-vtmo" class="mix-calculation-value">
-                Vul gewicht en vochtgehalte in
-            </output>
-
-            <label for="new-total-weight">Nieuw totaalgewicht (kg)</label>
-            <output id="new-total-weight" class="mix-calculation-value">
-                Vul gewicht en vochtgehalte in
-            </output>
-
             <label for="mix-remark">Opmerking</label>
             <textarea
                 id="mix-remark"
@@ -113,6 +106,25 @@ Karl-Fischer
 
     <section class="right-panel" aria-label="Geregistreerde masterbatches">
         <h2>Laatste Mix-batches</h2>
+        <form
+            class="mix-batch-filter"
+            action="{{ url_for('sample.mix_batches') }}"
+            method="GET"
+        >
+            <label for="mix-product-filter">Filter op product</label>
+            <select id="mix-product-filter" name="product_id">
+                <option
+                    value=""
+                    {% if selected_product_id is none %}selected{% endif %}
+                >Alle producten</option>
+                {% for product in products %}
+                <option
+                    value="{{ product.product_id }}"
+                    {% if selected_product_id == product.product_id %}selected{% endif %}
+                >{{ product.product_name }}</option>
+                {% endfor %}
+            </select>
+        </form>
         <div class="mix-batch-table-wrap">
             <table class="mix-batch-table">
                 <thead>
@@ -153,7 +165,7 @@ Karl-Fischer
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="11">Nog geen Mix-batches geregistreerd.</td>
+                        <td colspan="11">Geen Mix-batches gevonden voor deze selectie.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -165,42 +177,35 @@ Karl-Fischer
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const weightInput = document.getElementById("initial-weight");
-    const initialVtmoInput = document.getElementById("initial-vtmo");
     const moistureInput = document.getElementById("moisture-ppm");
     const vtmoOutput = document.getElementById("vtmo-amount");
-    const totalVtmoOutput = document.getElementById("total-vtmo");
-    const totalOutput = document.getElementById("new-total-weight");
+    const productFilter = document.getElementById("mix-product-filter");
+
+    productFilter.addEventListener("change", function () {
+        productFilter.form.submit();
+    });
 
     function updateCalculation() {
         const weight = Number(weightInput.value);
-        const initialVtmo = Number(initialVtmoInput.value);
         const moisture = Number(moistureInput.value);
         if (
             !weightInput.value
-            || !initialVtmoInput.value
             || !moistureInput.value
             || !Number.isFinite(weight)
-            || !Number.isFinite(initialVtmo)
             || !Number.isFinite(moisture)
             || weight <= 0
-            || initialVtmo < 0
             || moisture < 0
         ) {
             vtmoOutput.textContent = "Vul gewicht en vochtgehalte in";
-            totalVtmoOutput.textContent = "Vul gewicht en vochtgehalte in";
-            totalOutput.textContent = "Vul gewicht en vochtgehalte in";
             return;
         }
 
         const rawVtmo = 0.0000054815 * (moisture + 500) * weight;
         const vtmo = Math.round(rawVtmo * 2) / 2;
         vtmoOutput.textContent = vtmo.toFixed(1);
-        totalVtmoOutput.textContent = String(initialVtmo + vtmo);
-        totalOutput.textContent = String(weight + vtmo);
     }
 
     weightInput.addEventListener("input", updateCalculation);
-    initialVtmoInput.addEventListener("input", updateCalculation);
     moistureInput.addEventListener("input", updateCalculation);
     updateCalculation();
 });

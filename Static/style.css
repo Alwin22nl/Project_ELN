@@ -1004,12 +1004,36 @@ body {
 }
 
 .mix-batch-table-wrap {
-    overflow-x: auto;
+    max-height: 65vh;
+    overflow: auto;
+}
+
+.mix-batch-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+}
+
+.mix-batch-filter label {
+    margin: 0;
+}
+
+.mix-batch-filter select {
+    width: 240px;
+    max-width: 100%;
+    margin: 0;
 }
 
 .mix-batch-table {
     min-width: 1000px;
     font-size: 0.9em;
+}
+
+.mix-batch-table th:first-child,
+.mix-batch-table td:first-child {
+    white-space: nowrap;
 }
 
 @media (max-width: 960px) {

@@ -167,8 +167,8 @@ class SamplesService:
 
         return None
 
-    def get_recent_mix_batches(self):
-        return self.repository.get_recent_mix_batches()
+    def get_recent_mix_batches(self, product_id=None):
+        return self.repository.get_recent_mix_batches(product_id=product_id)
 
     def get_products(self):
         return self.repository.get_products()

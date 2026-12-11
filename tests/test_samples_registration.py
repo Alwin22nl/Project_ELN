@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from config.permissions import PERMISSION_KEYS
+from repositories.samples_repository import SampleRepository
 from services.samples_service import SamplesService
 from tests.auth_test_helpers import mock_active_user_access
 
@@ -266,12 +267,12 @@ class SampleRegistrationTests(unittest.TestCase):
             "batch_nr": "2026-17-01",
             "product_name": "MS30",
             "mix_date": date(2026, 12, 1),
-            "initial_weight_kg": Decimal("250"),
-            "initial_vtmo_kg": Decimal("2.5"),
-            "moisture_ppm": Decimal("400"),
-            "vtmo_kg": None,
-            "total_vtmo_kg": None,
-            "new_total_weight_kg": None,
+            "initial_weight_kg": Decimal("2023.7"),
+            "initial_vtmo_kg": Decimal("7.5"),
+            "moisture_ppm": Decimal("2300"),
+            "vtmo_kg": Decimal("31.0"),
+            "total_vtmo_kg": Decimal("38.5"),
+            "new_total_weight_kg": Decimal("2054.7"),
             "linked_batch_numbers": "2026-17-01 B",
             "remark": "Morning mix"
         }]
@@ -301,11 +302,84 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertIn(b"Toe te voegen VTMO (kg)", response.data)
         self.assertIn(b"VTMO totaal (kg)", response.data)
         self.assertIn(b"Initi\xc3\xable VTMO (kg)", response.data)
-        self.assertIn(b"Nieuw totaalgewicht (kg)", response.data)
-        self.assertIn(b"Laatste masterbatches", response.data)
+        self.assertIn(b"Nieuw totaal (kg)", response.data)
+        self.assertNotIn(b'id="total-vtmo"', response.data)
+        self.assertNotIn(b'id="new-total-weight"', response.data)
+        self.assertIn(b"Laatste Mix-batches", response.data)
+        self.assertIn(b'id="mix-product-filter"', response.data)
+        self.assertIn(b"Alle producten", response.data)
         self.assertIn(b'class="mix-batch-table-wrap"', response.data)
         self.assertIn(b"2026-17-01 B", response.data)
         self.assertIn(b"Morning mix", response.data)
+        self.assertIn(b"38.5", response.data)
+        self.assertIn(b"2054.7", response.data)
+
+    def test_karl_fischer_filters_recent_mix_batches_by_product(self):
+        import app as app_module
+
+        products = [{"product_id": 12, "product_name": "MS30"}]
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.samples.service.get_products",
+            return_value=products
+        ), patch(
+            "routes.samples.service.get_recent_mix_batches",
+            return_value=[]
+        ) as get_recent_mix_batches:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get("/mix_batches?product_id=12")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'value="12"', response.data)
+        self.assertIn(b"selected", response.data)
+        get_recent_mix_batches.assert_called_once_with(12)
+
+    def test_karl_fischer_page_and_navigation_use_separate_permission(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"batches.manage"}
+        ), patch(
+            "routes.samples.service.get_overview",
+            return_value=([], [])
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "QC"
+
+            batch_page = client.get("/sample")
+            denied_karl_fischer_page = client.get("/mix_batches")
+
+        self.assertEqual(batch_page.status_code, 200)
+        self.assertNotIn(b'href="/mix_batches"', batch_page.data)
+        self.assertEqual(denied_karl_fischer_page.status_code, 403)
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"karl_fischer.manage"}
+        ), patch(
+            "routes.samples.service.get_products",
+            return_value=[]
+        ), patch(
+            "routes.samples.service.get_recent_mix_batches",
+            return_value=[]
+        ):
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "QC"
+
+            karl_fischer_page = client.get("/mix_batches")
+
+        self.assertEqual(karl_fischer_page.status_code, 200)
+        self.assertIn(b'href="/mix_batches"', karl_fischer_page.data)
 
     def test_old_karl_fischer_batch_tab_url_redirects_to_separate_page(self):
         import app as app_module
@@ -331,6 +405,9 @@ class SampleRegistrationTests(unittest.TestCase):
             "helper.permissions_service.get_permissions_for_role",
             return_value=PERMISSION_KEYS
         ), patch(
+            "routes.samples.service.get_products",
+            return_value=[{"product_id": 12, "product_name": "MS30"}]
+        ), patch(
             "routes.samples.service.register_mix_batch",
             return_value=None
         ) as register_mix_batch:
@@ -340,7 +417,7 @@ class SampleRegistrationTests(unittest.TestCase):
                 session["role"] = "admin"
 
             response = client.post(
-                "/mix_batches",
+                "/mix_batches?product_id=12",
                 data={
                     "batch_nr": "2026-17-01",
                     "product_id": "12",
@@ -354,7 +431,7 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             response.headers["Location"],
-            "/mix_batches"
+            "/mix_batches?product_id=12"
         )
         register_mix_batch.assert_called_once()
 
@@ -397,6 +474,29 @@ class SampleRegistrationTests(unittest.TestCase):
             response = client.get("/get_mix_batches")
 
         self.assertEqual(response.status_code, 400)
+
+    def test_recent_mix_batches_filters_by_product_before_200_row_limit(self):
+        cursor = Mock()
+        cursor.fetchall.return_value = []
+        connection = Mock()
+
+        with patch(
+            "repositories.samples_repository.get_connection",
+            return_value=connection
+        ), patch(
+            "repositories.samples_repository.get_dict_cursor",
+            return_value=cursor
+        ):
+            SampleRepository().get_recent_mix_batches(product_id=12)
+
+        query, parameters = cursor.execute.call_args[0]
+        self.assertIn("WHERE mix_batches.product_id = %s", query)
+        self.assertLess(
+            query.index("WHERE mix_batches.product_id"),
+            query.index("GROUP BY")
+        )
+        self.assertLess(query.index("GROUP BY"), query.index("LIMIT %s"))
+        self.assertEqual(parameters, (12, 200))
 
 
 if __name__ == "__main__":

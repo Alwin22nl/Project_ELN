@@ -28,12 +28,17 @@ class RolePermissionTests(unittest.TestCase):
 
         service.replace_role_permissions(
             "QC",
-            ["dashboard.view", "batches.manage", "dashboard.view"]
+            [
+                "dashboard.view",
+                "batches.manage",
+                "karl_fischer.manage",
+                "dashboard.view"
+            ]
         )
 
         repository.replace_role_permissions.assert_called_once_with(
             "QC",
-            ["batches.manage", "dashboard.view"]
+            ["batches.manage", "dashboard.view", "karl_fischer.manage"]
         )
 
     def test_service_creates_trimmed_role_without_implicit_grants(self):
@@ -188,6 +193,7 @@ class RolePermissionTests(unittest.TestCase):
             )
             self.assertIn(b"Rechtenbeheer", response.data)
             self.assertIn(b"Dashboard bekijken", response.data)
+            self.assertIn(b"Karl-Fischer registreren en beheren", response.data)
             self.assertIn(b'class="permissions-matrix"', response.data)
             self.assertIn(b'name="new_role_name"', response.data)
             self.assertIn(b'name="replacement_role"', response.data)
@@ -201,14 +207,18 @@ class RolePermissionTests(unittest.TestCase):
                 data={
                     "action": "save_permissions",
                     "role": "QC",
-                    "permissions": ["dashboard.view", "test.rheology"]
+                    "permissions": [
+                        "dashboard.view",
+                        "test.rheology",
+                        "karl_fischer.manage"
+                    ]
                 }
             )
 
         self.assertEqual(response.status_code, 302)
         replace_permissions.assert_called_once_with(
             "QC",
-            ["dashboard.view", "test.rheology"]
+            ["dashboard.view", "test.rheology", "karl_fischer.manage"]
         )
 
     def test_new_roles_are_available_when_creating_users(self):

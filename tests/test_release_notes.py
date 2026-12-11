@@ -27,14 +27,20 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
         self.assertIn(b"v0.11.0", response.data)
+        self.assertNotIn(b"v0.10.", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
             b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.0',
             response.data
         )
         self.assertIn(b"dedicated Karl-Fischer page", response.data)
+        self.assertIn(b"VTMO to add is calculated", response.data)
         self.assertIn(b"rounded to the nearest 0.5 kg", response.data)
+        self.assertNotIn(b"0.0000054815", response.data)
         self.assertIn(b"linked test batches", response.data)
+        self.assertIn(b"up to the latest", response.data)
+        self.assertIn(b"200 matching batches", response.data)
+        self.assertIn(b"without appearing in the registration form", response.data)
         self.assertIn(b"releaseNotesDialog.showModal()", response.data)
         self.assertIn(b"releaseNotesDialog.close()", response.data)
 

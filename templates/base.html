@@ -75,6 +75,8 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
                     <span>Batches</span>
                 </a>
+                {% endif %}
+                {% if has_permission("karl_fischer.manage") %}
                 <a
                     class="nav-link {% if request.endpoint == 'sample.mix_batches' %}active{% endif %}"
                     href="{{ url_for('sample.mix_batches') }}"
@@ -368,10 +370,9 @@
                     and remarks.
                 </li>
                 <li>
-                    VTMO to add is calculated as
-                    0.0000054815 × (moisture ppm + 500) × initial weight,
-                    rounded to the nearest 0.5 kg. The page also shows total
-                    VTMO and the new total weight.
+                    VTMO to add is calculated from the moisture and initial
+                    weight, rounded to the nearest 0.5 kg. The page also shows
+                    total VTMO and the new total weight.
                 </li>
                 <li>
                     Initial VTMO is included in total VTMO but is not added
@@ -388,29 +389,14 @@
                     Recent mix batches show their linked test batches in a
                     scrollable results table.
                 </li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.1</h2>
-            </div>
-            <ul>
-                <li>Removed searchbar and notifications while not logged in</li>
-                <li>Fixed a bug where after changing a password, an error is thrown</li>
-                <li>Revised the roles and permissions to be serversided</li>
-                <li>Fixed an issue where roles that dont have permission for the dashboard got an error</li>
-                <li>Fixed an error where double conformation messages where shown</li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.0</h2>
-            </div>
-            <ul>
-                <li>Complete modernization of the ELN interface.</li>
-                <li>Redesigned sidebar and navigation.</li>
-                <li>Updated dashboard layout and styling.</li>
-                <li>Improved tables, forms, and buttons.</li>
-                <li>More consistent visual design across pages.</li>
-                <li>Added Foldable dashboard cards</li>
-                <li>Added personalised colour schemes</li>
-                <li>Changed Limietoverschrijdingen to Uitschieters</li>
+                <li>
+                    Filter mix-batch results by product, view up to the latest
+                    200 matching batches, and keep batch numbers on one line.
+                </li>
+                <li>
+                    Total VTMO and new total weight are saved and shown in the
+                    results table without appearing in the registration form.
+                </li>
             </ul>
         </dialog>
     {% with messages = get_flashed_messages(with_categories=true) %}

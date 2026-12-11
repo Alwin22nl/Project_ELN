@@ -55,9 +55,30 @@ def sample():
     )
 
 @sample_bp.route("/mix_batches", methods=["GET", "POST"])
-@permission_required("batches.manage")
+@permission_required("karl_fischer.manage")
 def mix_batches():
     mix_form_data = {}
+    products = service.get_products()
+    raw_product_id = request.args.get("product_id", "").strip()
+    selected_product_id = None
+
+    if raw_product_id:
+        try:
+            selected_product_id = int(raw_product_id)
+        except ValueError:
+            selected_product_id = None
+
+        if (
+            selected_product_id is None
+            or selected_product_id <= 0
+            or not any(
+                int(product["product_id"]) == selected_product_id
+                for product in products
+            )
+        ):
+            flash("Selecteer een geldig product.", "error")
+            return redirect(url_for(".mix_batches"))
+
     if request.method == "POST":
         error = service.register_mix_batch(request.form)
         if error:
@@ -65,12 +86,18 @@ def mix_batches():
             mix_form_data = request.form
         else:
             flash("Masterbatch met succes aangemaakt.", "success")
-            return redirect(url_for(".mix_batches"))
+            return redirect(
+                url_for(
+                    ".mix_batches",
+                    product_id=selected_product_id
+                )
+            )
 
     return render_template(
         "mix_batches.html",
-        products=service.get_products(),
-        mix_batches=service.get_recent_mix_batches(),
+        products=products,
+        mix_batches=service.get_recent_mix_batches(selected_product_id),
+        selected_product_id=selected_product_id,
         mix_form_data=mix_form_data,
     )
 
