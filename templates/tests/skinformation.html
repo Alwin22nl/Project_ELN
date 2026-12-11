@@ -14,7 +14,15 @@ Zettex ELN
         <h1>Huidvorming</h1>
     </div>
 
-    <div class="timer-box">
+    <div
+        class="timer-box"
+        id="skinformation-timer"
+        data-timer-url="{{ url_for('skinformation.update_skinformation_draft_timer') }}"
+        data-draft-id="{{ draft.skinformation_draft_id }}"
+        data-elapsed-seconds="{{ draft.timer_elapsed_seconds }}"
+        data-started-at="{{ draft.timer_started_at.isoformat() if draft.timer_started_at else '' }}"
+        data-server-now="{{ draft.server_now.isoformat() }}"
+    >
         <h3>Timer</h3>
         <div id="timer-display">00:00:00</div>
         <div class="timer-buttons">
@@ -22,10 +30,27 @@ Zettex ELN
             <button type="button" id="stop-timer">Stop</button>
             <button type="button" id="reset-timer">Reset</button>
         </div>
+        <p id="timer-status" aria-live="polite"></p>
     </div>
 </div>
 
-<form method="POST">
+<form
+    method="POST"
+    id="skinformation-form"
+    data-draft-save-url="{{ url_for('skinformation.save_skinformation_draft') }}"
+>
+    <input
+        type="hidden"
+        name="draft_id"
+        value="{{ draft.skinformation_draft_id }}"
+    >
+    <p id="draft-save-status" aria-live="polite">
+        Wijzigingen worden automatisch opgeslagen als concept.
+    </p>
+    <p id="draft-stale-warning" role="alert" hidden>
+        Een geselecteerde batch is niet meer beschikbaar. Kies een andere batch
+        of verwijder de regel; de overige conceptgegevens blijven bewaard.
+    </p>
     <table id="batch-table">
         <thead>
             <tr>
@@ -102,6 +127,9 @@ Zettex ELN
 </tr>
 </template>
 
+<script id="skinformation-draft-rows" type="application/json">
+    {{ draft.draft_data|tojson }}
+</script>
 <script src="{{ url_for('static', filename='js/skinformation.js') }}"></script>
 <script src="{{ url_for('static', filename='js/timer.js') }}"></script>
 

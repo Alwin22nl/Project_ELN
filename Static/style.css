@@ -300,6 +300,7 @@ body {
 .timer-box {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 14px;
     flex: 0 0 auto;
     width: auto;
@@ -330,6 +331,17 @@ body {
 .timer-buttons button {
     width: auto;
     white-space: nowrap;
+}
+
+#timer-status {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+#draft-stale-warning {
+    color: #a1252d;
+    font-weight: 600;
 }
 
 @media (max-width: 1050px) {

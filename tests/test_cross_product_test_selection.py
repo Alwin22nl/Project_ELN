@@ -1,6 +1,7 @@
 import re
 import unittest
 from contextlib import ExitStack
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from config.permissions import PERMISSION_KEYS
@@ -16,6 +17,15 @@ class CrossProductSelectionTests(unittest.TestCase):
         ), patch(
             "routes.skinformation.service.get_available_samples",
             return_value=[]
+        ), patch(
+            "routes.skinformation.service.get_or_create_draft",
+            return_value={
+                "skinformation_draft_id": 1,
+                "draft_data": [],
+                "timer_elapsed_seconds": 0,
+                "timer_started_at": None,
+                "server_now": datetime.now(timezone.utc)
+            }
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
@@ -29,7 +39,7 @@ class CrossProductSelectionTests(unittest.TestCase):
             b'class="skinformation-page-header"'
         )
         timer_start = response.data.index(b'class="timer-box"')
-        form_start = response.data.index(b'<form method="POST">')
+        form_start = response.data.index(b'id="skinformation-form"')
         self.assertLess(header_start, timer_start)
         self.assertLess(timer_start, form_start)
         self.assertIn(b'id="start-timer"', response.data)

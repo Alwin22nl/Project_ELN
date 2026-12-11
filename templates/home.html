@@ -245,6 +245,17 @@ Zettex ELN
     id="dashboard-task-cards-refresh"
     data-dashboard-refresh-region
 >
+{% if skinformation_draft_exists and has_permission("test.skinformation") %}
+<div class="dashboard-card full-width">
+    <div class="dashboard-card-header">
+        <h2>Huidvormingconcept</h2>
+        {{ dashboard_card_toggle() }}
+    </div>
+    <a href="{{ url_for('skinformation.skinformation') }}">
+        Verdergaan met opgeslagen huidvorming
+    </a>
+</div>
+{% endif %}
 <div class="dashboard-grid">
 
     <!-- Rheology -->

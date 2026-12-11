@@ -15,6 +15,9 @@ class ReleaseNotesTests(unittest.TestCase):
         ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={}
+        ), patch(
+            "routes.dashboard.skinformation_repository.has_active_draft",
+            return_value=False
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
@@ -41,6 +44,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"Active 24-hour and 7-day Curability stages can be discarded", response.data)
         self.assertIn(b"A compact inline button lets technicians", response.data)
         self.assertIn(b"Dashboard task sections refresh automatically every 30 seconds", response.data)
+        self.assertIn(b"Huidvorming measurements are automatically saved", response.data)
         self.assertIn(b"form_enter_navigation.js", response.data)
         self.assertIn(b'class="global-search-submit"', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)

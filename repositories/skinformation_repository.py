@@ -1,8 +1,215 @@
+import json
+
 from database import get_connection, get_dict_cursor
 from psycopg2.errors import UniqueViolation
 
 class SkinformationRepository:
-    def add_results(self, results):
+    def get_or_create_draft(self, operator_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                INSERT INTO skinformation_draft (operator_id)
+                VALUES (%s)
+                ON CONFLICT (operator_id) DO NOTHING
+                """,
+                (operator_id,)
+            )
+            cursor.execute(
+                """
+                SELECT
+                    skinformation_draft_id,
+                    draft_data,
+                    timer_elapsed_seconds,
+                    timer_started_at,
+                    updated_at,
+                    clock_timestamp() AS server_now
+                FROM skinformation_draft
+                WHERE operator_id = %s
+                """,
+                (operator_id,)
+            )
+            draft = cursor.fetchone()
+            connection.commit()
+            return draft
+
+        except Exception:
+            connection.rollback()
+            raise
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def has_active_draft(self, operator_id):
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM skinformation_draft
+                    WHERE operator_id = %s
+                    AND (
+                        jsonb_array_length(draft_data) > 0
+                        OR timer_elapsed_seconds > 0
+                        OR timer_started_at IS NOT NULL
+                    )
+                )
+                """,
+                (operator_id,)
+            )
+            return cursor.fetchone()[0]
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def save_draft(self, draft_id, operator_id, draft_data):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                UPDATE skinformation_draft
+                SET draft_data = %s::jsonb,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE skinformation_draft_id = %s
+                AND operator_id = %s
+                RETURNING skinformation_draft_id
+                """,
+                (json.dumps(draft_data), draft_id, operator_id)
+            )
+            saved_draft = cursor.fetchone()
+            if saved_draft is None:
+                raise ValueError(
+                    "Het concept is niet meer beschikbaar. Open de pagina opnieuw."
+                )
+
+            connection.commit()
+            return saved_draft["skinformation_draft_id"]
+
+        except ValueError:
+            connection.rollback()
+            raise
+
+        except Exception:
+            connection.rollback()
+            raise
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def update_draft_timer(self, draft_id, operator_id, action):
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute(
+                """
+                SELECT
+                    timer_elapsed_seconds,
+                    timer_started_at
+                FROM skinformation_draft
+                WHERE skinformation_draft_id = %s
+                AND operator_id = %s
+                FOR UPDATE
+                """,
+                (draft_id, operator_id)
+            )
+            draft = cursor.fetchone()
+            if draft is None:
+                raise ValueError(
+                    "Het concept is niet meer beschikbaar. Open de pagina opnieuw."
+                )
+
+            if action == "start":
+                cursor.execute(
+                    """
+                    UPDATE skinformation_draft
+                    SET timer_started_at = COALESCE(
+                            timer_started_at,
+                            clock_timestamp()
+                        ),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE skinformation_draft_id = %s
+                    """,
+                    (draft_id,)
+                )
+            elif action == "stop":
+                cursor.execute(
+                    """
+                    UPDATE skinformation_draft
+                    SET timer_elapsed_seconds = timer_elapsed_seconds
+                        + CASE
+                            WHEN timer_started_at IS NULL THEN 0
+                            ELSE GREATEST(
+                                0,
+                                FLOOR(EXTRACT(
+                                    EPOCH FROM (
+                                        clock_timestamp() - timer_started_at
+                                    )
+                                ))::INTEGER
+                            )
+                        END,
+                        timer_started_at = NULL,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE skinformation_draft_id = %s
+                    """,
+                    (draft_id,)
+                )
+            elif action == "reset":
+                cursor.execute(
+                    """
+                    UPDATE skinformation_draft
+                    SET timer_elapsed_seconds = 0,
+                        timer_started_at = NULL,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE skinformation_draft_id = %s
+                    """,
+                    (draft_id,)
+                )
+            else:
+                raise ValueError("Selecteer een geldige timeractie.")
+
+            cursor.execute(
+                """
+                SELECT
+                    timer_elapsed_seconds,
+                    timer_started_at,
+                    clock_timestamp()
+                FROM skinformation_draft
+                WHERE skinformation_draft_id = %s
+                """,
+                (draft_id,)
+            )
+            timer_state = cursor.fetchone()
+            connection.commit()
+            return {
+                "timer_elapsed_seconds": timer_state[0],
+                "timer_started_at": timer_state[1],
+                "server_now": timer_state[2]
+            }
+
+        except ValueError:
+            connection.rollback()
+            raise
+
+        except Exception:
+            connection.rollback()
+            raise
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def add_results(self, results, draft_id=None, operator_id=None):
         connection = get_connection()
         cursor = connection.cursor()
 
@@ -39,6 +246,21 @@ class SkinformationRepository:
                         result.rh_tack_free_time
                     ),
                 )
+
+            if draft_id is not None and operator_id is not None:
+                cursor.execute(
+                    """
+                    DELETE FROM skinformation_draft
+                    WHERE skinformation_draft_id = %s
+                    AND operator_id = %s
+                    RETURNING skinformation_draft_id
+                    """,
+                    (draft_id, operator_id)
+                )
+                if cursor.fetchone() is None:
+                    raise ValueError(
+                        "Het concept is niet meer beschikbaar. Open de pagina opnieuw."
+                    )
 
             connection.commit()
 

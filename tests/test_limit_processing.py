@@ -242,6 +242,9 @@ class LimitProcessingTests(unittest.TestCase):
 
             repository = Mock()
             repository.skinformation_exists.return_value = False
+            repository.get_available_samples.return_value = [
+                {"sample_id": 4, "afterstorage_id": None}
+            ]
             SkinformationService(repository).submit_result(MultiValueForm({
                 "sample_id[]": ["4"], "afterstorage_id[]": [""],
                 "remark[]": [""], "skinformation_time[]": ["10"],
