@@ -39,6 +39,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"Curability temperature and RH fields", response.data)
         self.assertIn(b"Curability repeats use a separate page", response.data)
         self.assertIn(b"A compact inline button lets technicians", response.data)
+        self.assertIn(b"Dashboard task sections refresh automatically every 30 seconds", response.data)
         self.assertIn(b"form_enter_navigation.js", response.data)
         self.assertIn(b'class="global-search-submit"', response.data)
         self.assertIn(b"Standardized displayed labels", response.data)

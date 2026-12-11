@@ -27,6 +27,10 @@ Zettex ELN
     <p>Hieronder alle openstaande taken.</p>
 </div>
 
+<div
+    id="dashboard-curability-schedule-refresh"
+    data-dashboard-refresh-region
+>
 {% if curability_schedule and has_permission("test.curability") %}
 <div class="dashboard-card full-width">
     <div class="dashboard-card-header">
@@ -114,6 +118,7 @@ Zettex ELN
 
 </div>
 {% endif %}
+</div>
 <br>
 {% if after_storage_schedule %}
 {% set batches_to_place = after_storage_schedule
@@ -124,7 +129,7 @@ Zettex ELN
     | selectattr("action", "equalto", "Remove from oven")
     | list
 %}
-<div class="dashboard-card full-width">
+<div id="after-storage-dashboard-card" class="dashboard-card full-width">
     <div class="dashboard-card-header">
         <h2>
             <span class="dashboard-heading-icon" aria-hidden="true">
@@ -236,6 +241,10 @@ Zettex ELN
 </div>
 {% endif %}
 <br>
+<div
+    id="dashboard-task-cards-refresh"
+    data-dashboard-refresh-region
+>
 <div class="dashboard-grid">
 
     <!-- Rheology -->
@@ -564,6 +573,7 @@ Zettex ELN
     </div>
     {% endif %}
 </div>
+</div>
 
 <script>
 document.addEventListener("click", function (event) {
@@ -603,6 +613,97 @@ document.addEventListener("click", function (event) {
         checkbox.checked = Boolean(selectAllButton);
     });
 });
+
+const dashboardRefreshRegionIds = [
+    "dashboard-curability-schedule-refresh",
+    "dashboard-task-cards-refresh"
+];
+let dashboardRefreshInProgress = false;
+
+function getDashboardCardStates(region) {
+    const states = new Map();
+    region.querySelectorAll(".dashboard-card").forEach(card => {
+        const heading = card.querySelector(".dashboard-card-header h2");
+        if (heading) {
+            states.set(
+                heading.textContent.trim(),
+                card.classList.contains("is-collapsed")
+            );
+        }
+    });
+    return states;
+}
+
+function restoreDashboardCardStates(region, states) {
+    region.querySelectorAll(".dashboard-card").forEach(card => {
+        const heading = card.querySelector(".dashboard-card-header h2");
+        if (!heading || !states.has(heading.textContent.trim())) {
+            return;
+        }
+
+        const collapsed = states.get(heading.textContent.trim());
+        card.classList.toggle("is-collapsed", collapsed);
+
+        const toggle = card.querySelector("[data-dashboard-card-toggle]");
+        if (toggle) {
+            const action = collapsed ? "Uitklappen" : "Inklappen";
+            const label = `${action}: ${heading.textContent.trim()}`;
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+            toggle.setAttribute("aria-label", label);
+            toggle.title = label;
+        }
+    });
+}
+
+async function refreshDashboardTaskRegions() {
+    if (dashboardRefreshInProgress) {
+        return;
+    }
+
+    dashboardRefreshInProgress = true;
+    try {
+        const response = await fetch(window.location.href, {
+            cache: "no-store",
+            headers: { Accept: "text/html" }
+        });
+
+        if (response.status === 401) {
+            window.location.href = "{{ url_for('authentication.login') }}";
+            return;
+        }
+        if (response.redirected) {
+            window.location.href = response.url;
+            return;
+        }
+        if (!response.ok) {
+            throw new Error("HTTP error " + response.status);
+        }
+
+        const refreshedDocument = new DOMParser().parseFromString(
+            await response.text(),
+            "text/html"
+        );
+        const regions = dashboardRefreshRegionIds.map(id => ({
+            current: document.getElementById(id),
+            refreshed: refreshedDocument.getElementById(id)
+        }));
+        if (regions.some(region => !region.current || !region.refreshed)) {
+            throw new Error("A dashboard refresh region is missing.");
+        }
+
+        regions.forEach(region => {
+            const cardStates = getDashboardCardStates(region.current);
+            region.current.replaceWith(region.refreshed);
+            restoreDashboardCardStates(region.refreshed, cardStates);
+        });
+    } catch (error) {
+        console.error("Dashboard taken konden niet worden ververst:", error);
+    } finally {
+        dashboardRefreshInProgress = false;
+    }
+}
+
+window.setInterval(refreshDashboardTaskRegions, 30000);
 </script>
  
 {% endblock %}

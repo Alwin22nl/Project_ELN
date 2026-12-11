@@ -79,6 +79,32 @@ class SharedAppShellTests(unittest.TestCase):
         self.assertIn(b'data-sidebar-theme-option="green"', response.data)
         self.assertIn(b'data-sidebar-theme-option="yellow"', response.data)
         self.assertIn(b"Uitharding in diepte agenda", response.data)
+        self.assertIn(
+            b'id="dashboard-curability-schedule-refresh"',
+            response.data
+        )
+        self.assertIn(
+            b'id="dashboard-task-cards-refresh"',
+            response.data
+        )
+        self.assertIn(
+            b'id="after-storage-dashboard-card"',
+            response.data
+        )
+        self.assertEqual(
+            response.data.count(b"data-dashboard-refresh-region"),
+            2
+        )
+        self.assertIn(
+            b"window.setInterval(refreshDashboardTaskRegions, 30000)",
+            response.data
+        )
+        refresh_ids = response.data.split(
+            b"const dashboardRefreshRegionIds = [", 1
+        )[1].split(b"];",
+            1
+        )[0]
+        self.assertNotIn(b"after-storage-dashboard-card", refresh_ids)
         self.assertEqual(
             response.data.count(b'class="dashboard-curability-removal-form"'),
             1
