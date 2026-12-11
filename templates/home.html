@@ -63,7 +63,38 @@ Zettex ELN
                     {{ row.due_time.strftime('%H:%M') if row.due_time else "" }}
                 </td>
                 <td>
-                    {{ row.action }}
+                    <div class="dashboard-curability-action">
+                        <span class="dashboard-curability-action-label">
+                            {{ row.action }}
+                        </span>
+                        {% if row.can_remove %}
+                            {% set removal_endpoint =
+                                "curability.curability_remove_24h"
+                                if row.stage == "24h"
+                                else "curability.curability_remove_7d"
+                            %}
+                            <form
+                                method="POST"
+                                class="dashboard-curability-removal-form"
+                                action="{{ url_for(
+                                    removal_endpoint,
+                                    curability_preparation_id=row.curability_preparation_id
+                                ) }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="return_to"
+                                    value="dashboard"
+                                >
+                                <button
+                                    type="submit"
+                                    class="dashboard-curability-removal-button"
+                                >
+                                    Markeer als uitgehaald
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
                 </td>
             </tr>
 

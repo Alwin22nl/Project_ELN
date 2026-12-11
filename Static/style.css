@@ -597,6 +597,34 @@ body {
     padding:6px;
     border-bottom:1px solid #ddd;
 }
+
+.dashboard-curability-action {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+.dashboard-curability-action-label {
+    white-space: nowrap;
+}
+
+.dashboard-curability-removal-form {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+}
+
+.dashboard-curability-removal-button {
+    width: auto;
+    margin: 0;
+    padding: 4px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
 .dashboard-card a {
     text-decoration: none;
     color: inherit;
@@ -954,6 +982,46 @@ body {
 .curability-selection-item button {
     width: auto;
     margin: 0;
+}
+
+.curability-repeat-batch-select {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    max-width: 720px;
+    margin-bottom: 24px;
+}
+
+.curability-repeat-batch-select label {
+    grid-column: 1 / -1;
+}
+
+.curability-repeat-batch-select select {
+    width: 100%;
+}
+
+.curability-repeat-batch-select button {
+    width: auto;
+}
+
+.curability-repeat-selection {
+    max-width: 900px;
+    padding: 20px;
+    background: white;
+    border-radius: 10px;
+}
+
+.curability-retest-form {
+    min-width: 220px;
+}
+
+.curability-retest-form fieldset label {
+    display: block;
+}
+
+.curability-retest-form input[type="checkbox"] {
+    width: auto;
 }
 
 /* =========================

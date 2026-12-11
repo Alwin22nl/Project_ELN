@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+
+{% block title %}
+Zettex ELN
+{% endblock %}
+
+{% block content %}
+
+<div class="page-navigation">
+    <a href="{{ url_for('curability.curability') }}" class="back-button">
+        Terug naar Uitharding in diepte Overview
+    </a>
+    <a href="{{ url_for('curability.curability_prep') }}" class="back-button">
+        Terug naar batches inzetten
+    </a>
+</div>
+
+<h1>Uitharding in diepte - Herhalingen registreren</h1>
+<p>
+    Alleen batches met een actieve, uitgehaalde stap en zonder opgeslagen
+    meetresultaat kunnen worden herhaald.
+</p>
+
+{% if repeat_candidates %}
+    <form
+        method="GET"
+        class="curability-repeat-batch-select"
+        action="{{ url_for('curability.curability_repeat_page') }}"
+    >
+        <label for="preparation_id">Batchnummer</label>
+        <select id="preparation_id" name="preparation_id" required>
+            <option value="" {% if selected_preparation_id is none %}selected{% endif %}>
+                Selecteer een batch...
+            </option>
+            {% for sample in repeat_candidates %}
+                <option
+                    value="{{ sample.curability_preparation_id }}"
+                    {% if selected_preparation_id == sample.curability_preparation_id %}selected{% endif %}
+                >
+                    {{ sample.display_name }} — {{ sample.product_name }}
+                </option>
+            {% endfor %}
+        </select>
+        <button type="submit">Toon batch</button>
+    </form>
+{% else %}
+    <p>Geen batches die op dit moment herhaald kunnen worden.</p>
+{% endif %}
+
+{% if selected_sample %}
+    <section class="curability-repeat-selection">
+        <h2>{{ selected_sample.display_name }} — {{ selected_sample.product_name }}</h2>
+
+        <h3>Huidige status</h3>
+        <ul>
+            <li>
+                24 uur:
+                {% if selected_sample.day1_removed_at %}
+                    poging {{ selected_sample.day1_attempt_number }} uitgehaald
+                    {{ selected_sample.day1_removed_at.strftime('%d-%m-%Y %H:%M') }}
+                {% else %}
+                    poging {{ selected_sample.day1_attempt_number }} loopt sinds
+                    {{ selected_sample.day1_prepared_at.strftime('%d-%m-%Y %H:%M') }}
+                {% endif %}
+            </li>
+            <li>
+                7 dagen:
+                {% if selected_sample.day7_removed_at %}
+                    poging {{ selected_sample.day7_attempt_number }} uitgehaald
+                    {{ selected_sample.day7_removed_at.strftime('%d-%m-%Y %H:%M') }}
+                {% else %}
+                    poging {{ selected_sample.day7_attempt_number }} loopt sinds
+                    {{ selected_sample.day7_prepared_at.strftime('%d-%m-%Y %H:%M') }}
+                {% endif %}
+            </li>
+        </ul>
+
+        <details>
+            <summary>Bekijk poginggeschiedenis</summary>
+            {% for stage in ("24h", "7d") %}
+                <strong>{{ "24 uur" if stage == "24h" else "7 dagen" }}</strong>
+                <ul>
+                    {% for attempt in selected_sample.attempt_history[stage] %}
+                        <li>
+                            Poging {{ attempt.attempt_number }} —
+                            gestart {{ attempt.prepared_at.strftime('%d-%m-%Y %H:%M') }}
+                            door {{ attempt.prepared_by_name }}
+                            {% if attempt.removed_at %}
+                                ; uitgehaald {{ attempt.removed_at.strftime('%d-%m-%Y %H:%M') }}
+                                {% if attempt.removed_by_name %}
+                                    door {{ attempt.removed_by_name }}
+                                {% endif %}
+                            {% endif %}
+                            {% if attempt.failed_at %}
+                                ; herhaling aangevraagd
+                                {{ attempt.failed_at.strftime('%d-%m-%Y %H:%M') }}
+                                door {{ attempt.failed_by_name }}:
+                                {{ attempt.repeat_reason }}
+                            {% endif %}
+                        </li>
+                    {% else %}
+                        <li>Geen eerdere pogingen.</li>
+                    {% endfor %}
+                </ul>
+            {% endfor %}
+        </details>
+
+        <form
+            method="POST"
+            class="curability-retest-form"
+            action="{{ url_for(
+                'curability.curability_repeat',
+                curability_preparation_id=selected_sample.curability_preparation_id
+            ) }}"
+        >
+            <fieldset>
+                <legend>Selecteer mislukte stap(pen)</legend>
+                {% if selected_sample.day1_removed_at %}
+                    <label>
+                        <input type="checkbox" name="stage[]" value="24h">
+                        Herhaal 24 uur
+                    </label>
+                {% endif %}
+                {% if selected_sample.day7_removed_at %}
+                    <label>
+                        <input type="checkbox" name="stage[]" value="7d">
+                        Herhaal 7 dagen
+                    </label>
+                {% endif %}
+            </fieldset>
+
+            <label>
+                Nieuwe startdatum en -tijd
+                <input type="datetime-local" name="prepared_at" required>
+            </label>
+
+            <label>
+                Reden voor herhaling
+                <textarea name="reason" required></textarea>
+            </label>
+
+            <button type="submit">Plan herhaling</button>
+        </form>
+    </section>
+{% elif repeat_candidates %}
+    <p>Selecteer een batchnummer om de herhaling te registreren.</p>
+{% endif %}
+
+<script>
+document.querySelectorAll(".curability-retest-form").forEach(form => {
+    const stageCheckboxes = Array.from(
+        form.querySelectorAll('input[name="stage[]"]')
+    );
+    if (stageCheckboxes.length === 0) {
+        return;
+    }
+
+    const updateStageSelectionValidity = function () {
+        const selected = stageCheckboxes.some(checkbox => checkbox.checked);
+        stageCheckboxes[0].setCustomValidity(
+            selected ? "" : "Selecteer minimaal één stap om te herhalen."
+        );
+    };
+
+    stageCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener("change", updateStageSelectionValidity);
+    });
+    updateStageSelectionValidity();
+});
+</script>
+
+{% endblock %}

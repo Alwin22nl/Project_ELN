@@ -56,14 +56,51 @@ class CurabilityService:
         self.repository.add_curability_preps(results)
         return len(results)
 
-    def curability_remove_24h(self, curability_preparation_id):
-        self.repository.curability_remove_24h(
-            curability_preparation_id
+    def curability_remove_stage(
+        self,
+        curability_preparation_id,
+        stage,
+        operator_id
+    ):
+        self.repository.curability_remove_stage(
+            curability_preparation_id,
+            stage,
+            operator_id
         )
 
-    def curability_remove_7d(self, curability_preparation_id):
-        self.repository.curability_remove_7d(
-            curability_preparation_id
+    def repeat_curability_stages(
+        self,
+        curability_preparation_id,
+        form,
+        operator_id
+    ):
+        stages = form.getlist("stage[]")
+        allowed_stages = {"24h", "7d"}
+        if not stages:
+            raise ValueError("Selecteer minimaal één stap om te herhalen.")
+        if len(set(stages)) != len(stages) or any(
+            stage not in allowed_stages for stage in stages
+        ):
+            raise ValueError("Selecteer een geldige stap om te herhalen.")
+
+        reason = (form.get("reason") or "").strip()
+        if not reason:
+            raise ValueError("Vul een reden voor de herhaling in.")
+
+        try:
+            prepared_at = datetime.strptime(
+                form["prepared_at"],
+                "%Y-%m-%dT%H:%M"
+            )
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Voer een geldige startdatum en -tijd in.")
+
+        self.repository.repeat_curability_stages(
+            curability_preparation_id,
+            stages,
+            reason,
+            prepared_at,
+            operator_id
         )
 
     def submit_test_result(self, form, operator_id):
@@ -98,9 +135,6 @@ class CurabilityService:
                 raise ValueError("Dezelfde batch is meerdere keren geselecteerd!")
 
             seen_results.add(result_key)
-
-            if self.repository.curability_exists(sample_id, afterstorage_id):
-                raise ValueError("Resultaten voor (1 of meerdere) batch bestaat al!")
 
             result = CurabilityTest(
                 sample_id=sample_ids[i],
@@ -137,6 +171,26 @@ class CurabilityService:
     def get_prep_overview(self):
         samples = self.get_samples_for_prep()
         results = self.repository.get_prep_list()
+        preparation_ids = [
+            result["curability_preparation_id"]
+            for result in results
+        ]
+        attempt_history = self.repository.get_stage_attempt_history(
+            preparation_ids
+        )
+        history_by_preparation = {}
+        for attempt in attempt_history:
+            history = history_by_preparation.setdefault(
+                attempt["curability_preparation_id"],
+                {"24h": [], "7d": []}
+            )
+            history[attempt["stage"]].append(attempt)
+
+        for result in results:
+            result["attempt_history"] = history_by_preparation.get(
+                result["curability_preparation_id"],
+                {"24h": [], "7d": []}
+            )
 
         return samples, results
 

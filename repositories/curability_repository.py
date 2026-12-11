@@ -47,6 +47,7 @@ class CurabilityRepository:
                     )
                     VALUES
                     (%s,%s,%s,%s,%s)
+                    RETURNING curability_preparation_id
                     """,
                     (
                         result.sample_id,
@@ -56,6 +57,28 @@ class CurabilityRepository:
                         result.prepared_date,
                     )
                 )
+                curability_preparation_id = cursor.fetchone()[0]
+
+                for stage in ("24h", "7d"):
+                    cursor.execute(
+                        """
+                        INSERT INTO curability_stage_attempt
+                        (
+                            curability_preparation_id,
+                            stage,
+                            attempt_number,
+                            prepared_at,
+                            prepared_by
+                        )
+                        VALUES (%s, %s, 1, %s, %s)
+                        """,
+                        (
+                            curability_preparation_id,
+                            stage,
+                            result.prepared_date,
+                            result.operator_id,
+                        )
+                    )
 
             connection.commit()
 
@@ -77,6 +100,61 @@ class CurabilityRepository:
 
         try:
             for result in results:
+                if result.afterstorage_id is None:
+                    cursor.execute(
+                        """
+                        SELECT curability_preparation_id
+                        FROM curability_preparation
+                        WHERE sample_id = %s
+                        AND afterstorage_id IS NULL
+                        FOR UPDATE
+                        """,
+                        (result.sample_id,)
+                    )
+                else:
+                    cursor.execute(
+                        """
+                        SELECT curability_preparation_id
+                        FROM curability_preparation
+                        WHERE sample_id = %s
+                        AND afterstorage_id = %s
+                        FOR UPDATE
+                        """,
+                        (result.sample_id, result.afterstorage_id)
+                    )
+
+                preparation = cursor.fetchone()
+                if preparation is None:
+                    raise ValueError("Batch is niet voorbereid voor Uitharding in diepte.")
+
+                curability_preparation_id = preparation[0]
+                if self._curability_result_exists(
+                    cursor,
+                    result.sample_id,
+                    result.afterstorage_id
+                ):
+                    raise ValueError("Resultaten voor (1 of meerdere) batch bestaat al!")
+
+                cursor.execute(
+                    """
+                    SELECT stage
+                    FROM curability_stage_attempt
+                    WHERE curability_preparation_id = %s
+                    AND failed_at IS NULL
+                    AND removed_at IS NOT NULL
+                    FOR UPDATE
+                    """,
+                    (curability_preparation_id,)
+                )
+                completed_stages = {
+                    row[0] for row in cursor.fetchall()
+                }
+                if completed_stages != {"24h", "7d"}:
+                    raise ValueError(
+                        "Beide actieve Uitharding in diepte-stappen moeten "
+                        "zijn afgerond voordat resultaten kunnen worden opgeslagen."
+                    )
+
                 cursor.execute(
                     """
                     INSERT INTO curability
@@ -123,21 +201,113 @@ class CurabilityRepository:
             cursor.close()
             connection.close()
 
-    def curability_remove_24h(self, curability_preparation_id):
+    @staticmethod
+    def _curability_result_exists(cursor, sample_id, afterstorage_id):
+        if afterstorage_id is None:
+            cursor.execute(
+                """
+                SELECT 1
+                FROM curability
+                WHERE sample_id = %s
+                AND afterstorage_id IS NULL
+                LIMIT 1
+                """,
+                (sample_id,)
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT 1
+                FROM curability
+                WHERE sample_id = %s
+                AND afterstorage_id = %s
+                LIMIT 1
+                """,
+                (sample_id, afterstorage_id)
+            )
+
+        return cursor.fetchone() is not None
+
+    def curability_remove_stage(
+        self,
+        curability_preparation_id,
+        stage,
+        operator_id
+    ):
+        if stage not in ("24h", "7d"):
+            raise ValueError("Selecteer een geldige Uitharding in diepte-stap.")
+
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
             cursor.execute(
                 """
-                UPDATE curability_preparation
-                SET removed_24h_at = CURRENT_TIMESTAMP
+                SELECT sample_id, afterstorage_id
+                FROM curability_preparation
                 WHERE curability_preparation_id = %s
+                FOR UPDATE
                 """,
                 (curability_preparation_id,)
             )
+            preparation = cursor.fetchone()
+            if preparation is None:
+                raise ValueError("De voorbereiding bestaat niet meer.")
+
+            if self._curability_result_exists(
+                cursor,
+                preparation[0],
+                preparation[1]
+            ):
+                raise ValueError("Een opgeslagen resultaat kan niet opnieuw worden voorbereid.")
+
+            cursor.execute(
+                """
+                SELECT
+                    curability_stage_attempt_id,
+                    removed_at,
+                    CASE
+                        WHEN stage = '24h'
+                            THEN prepared_at + INTERVAL '1 day'
+                                <= clock_timestamp()::timestamp
+                        WHEN stage = '7d'
+                            THEN prepared_at + INTERVAL '7 days'
+                                <= clock_timestamp()::timestamp
+                        ELSE FALSE
+                    END AS is_due
+                FROM curability_stage_attempt
+                WHERE curability_preparation_id = %s
+                AND stage = %s
+                AND failed_at IS NULL
+                FOR UPDATE
+                """,
+                (curability_preparation_id, stage)
+            )
+            attempt = cursor.fetchone()
+            if attempt is None or attempt[1] is not None:
+                raise ValueError(
+                    "Deze stap is niet beschikbaar om als uitgehaald te registreren."
+                )
+            if not attempt[2]:
+                raise ValueError(
+                    "Deze stap kan nog niet als uitgehaald worden geregistreerd."
+                )
+
+            cursor.execute(
+                """
+                UPDATE curability_stage_attempt
+                SET removed_at = CURRENT_TIMESTAMP,
+                    removed_by = %s
+                WHERE curability_stage_attempt_id = %s
+                """,
+                (operator_id, attempt[0])
+            )
 
             connection.commit()
+
+        except ValueError:
+            connection.rollback()
+            raise
 
         except Exception:
             connection.rollback()
@@ -147,21 +317,95 @@ class CurabilityRepository:
             cursor.close()
             connection.close()
 
-    def curability_remove_7d(self, curability_preparation_id):
+    def repeat_curability_stages(
+        self,
+        curability_preparation_id,
+        stages,
+        reason,
+        prepared_at,
+        operator_id
+    ):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
             cursor.execute(
                 """
-                UPDATE curability_preparation
-                SET removed_7d_at = CURRENT_TIMESTAMP
+                SELECT sample_id, afterstorage_id
+                FROM curability_preparation
                 WHERE curability_preparation_id = %s
+                FOR UPDATE
                 """,
                 (curability_preparation_id,)
             )
+            preparation = cursor.fetchone()
+            if preparation is None:
+                raise ValueError("De voorbereiding bestaat niet meer.")
+
+            if self._curability_result_exists(
+                cursor,
+                preparation[0],
+                preparation[1]
+            ):
+                raise ValueError("Een opgeslagen resultaat kan niet opnieuw worden voorbereid.")
+
+            attempts = {}
+            for stage in stages:
+                cursor.execute(
+                    """
+                    SELECT curability_stage_attempt_id, attempt_number, removed_at
+                    FROM curability_stage_attempt
+                    WHERE curability_preparation_id = %s
+                    AND stage = %s
+                    AND failed_at IS NULL
+                    FOR UPDATE
+                    """,
+                    (curability_preparation_id, stage)
+                )
+                attempt = cursor.fetchone()
+                if attempt is None or attempt[2] is None:
+                    raise ValueError(
+                        "Herhaal alleen een stap die al als uitgehaald is geregistreerd."
+                    )
+                attempts[stage] = attempt
+
+            for stage, attempt in attempts.items():
+                cursor.execute(
+                    """
+                    UPDATE curability_stage_attempt
+                    SET failed_at = CURRENT_TIMESTAMP,
+                        failed_by = %s,
+                        repeat_reason = %s
+                    WHERE curability_stage_attempt_id = %s
+                    """,
+                    (operator_id, reason, attempt[0])
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO curability_stage_attempt
+                    (
+                        curability_preparation_id,
+                        stage,
+                        attempt_number,
+                        prepared_at,
+                        prepared_by
+                    )
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (
+                        curability_preparation_id,
+                        stage,
+                        attempt[1] + 1,
+                        prepared_at,
+                        operator_id,
+                    )
+                )
 
             connection.commit()
+
+        except ValueError:
+            connection.rollback()
+            raise
 
         except Exception:
             connection.rollback()
@@ -247,11 +491,31 @@ class CurabilityRepository:
                 ON samples.sample_id = curability_prep.sample_id
                 JOIN products
                 ON products.product_id = samples.product_id
-                LEFT JOIN curability
-                ON curability.sample_id = samples.sample_id
-                WHERE curability.sample_id IS NULL
-                AND curability_prep.removed_24h_at IS NOT NULL
-                AND curability_prep.removed_7d_at IS NOT NULL
+                WHERE curability_prep.afterstorage_id IS NULL
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM curability
+                    WHERE curability.sample_id = curability_prep.sample_id
+                    AND curability.afterstorage_id IS NULL
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM curability_stage_attempt
+                    WHERE curability_stage_attempt.curability_preparation_id =
+                        curability_prep.curability_preparation_id
+                    AND curability_stage_attempt.stage = '24h'
+                    AND curability_stage_attempt.failed_at IS NULL
+                    AND curability_stage_attempt.removed_at IS NOT NULL
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM curability_stage_attempt
+                    WHERE curability_stage_attempt.curability_preparation_id =
+                        curability_prep.curability_preparation_id
+                    AND curability_stage_attempt.stage = '7d'
+                    AND curability_stage_attempt.failed_at IS NULL
+                    AND curability_stage_attempt.removed_at IS NOT NULL
+                )
                 UNION ALL
                 SELECT
                     samples.sample_id,
@@ -265,11 +529,29 @@ class CurabilityRepository:
                 ON products.product_id = samples.product_id
                 JOIN curability_preparation AS curability_prep
                 ON curability_prep.afterstorage_id = after_storage.afterstorage_id
-                LEFT JOIN curability
-                ON curability.afterstorage_id = after_storage.afterstorage_id
-                WHERE curability_prep.removed_24h_at IS NOT NULL
-                AND curability_prep.removed_7d_at IS NOT NULL
-                AND curability.afterstorage_id IS NULL
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM curability
+                    WHERE curability.afterstorage_id = curability_prep.afterstorage_id
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM curability_stage_attempt
+                    WHERE curability_stage_attempt.curability_preparation_id =
+                        curability_prep.curability_preparation_id
+                    AND curability_stage_attempt.stage = '24h'
+                    AND curability_stage_attempt.failed_at IS NULL
+                    AND curability_stage_attempt.removed_at IS NOT NULL
+                )
+                AND EXISTS (
+                    SELECT 1
+                    FROM curability_stage_attempt
+                    WHERE curability_stage_attempt.curability_preparation_id =
+                        curability_prep.curability_preparation_id
+                    AND curability_stage_attempt.stage = '7d'
+                    AND curability_stage_attempt.failed_at IS NULL
+                    AND curability_stage_attempt.removed_at IS NOT NULL
+                )
                 ORDER BY sample_id
                 """
             )
@@ -315,20 +597,35 @@ class CurabilityRepository:
                     curability_prep.curability_preparation_id,
                     samples.sample_id,
                     curability_prep.afterstorage_id,
+                    curability_prep.curability_preparation_id,
                     CASE
                         WHEN curability_prep.afterstorage_id IS NOT NULL
                         THEN samples.batch_nr || ' AS'
                         ELSE samples.batch_nr
                         END AS display_name,
                     products.product_name,
-                    curability_prep.prepared_date,
-                    curability_prep.removed_24h_at,
-                    curability_prep.removed_7d_at
+                        curability_prep.prepared_date,
+                    attempt_24h.attempt_number AS day1_attempt_number,
+                    attempt_24h.prepared_at AS day1_prepared_at,
+                    attempt_24h.removed_at AS day1_removed_at,
+                    attempt_7d.attempt_number AS day7_attempt_number,
+                    attempt_7d.prepared_at AS day7_prepared_at,
+                    attempt_7d.removed_at AS day7_removed_at
                 FROM curability_preparation AS curability_prep
                 JOIN samples
                 ON samples.sample_id = curability_prep.sample_id
                 JOIN products
                 ON products.product_id = samples.product_id
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
                 LEFT JOIN curability
                 ON(
                     curability_prep.afterstorage_id IS NULL
@@ -341,12 +638,55 @@ class CurabilityRepository:
                 WHERE curability.cureability_id IS NULL
                 ORDER BY
                     CASE
-                        WHEN curability_prep.removed_24h_at IS NULL THEN 0
-                        WHEN curability_prep.removed_7d_at IS NULL THEN 1
+                        WHEN attempt_24h.removed_at IS NULL THEN 0
+                        WHEN attempt_7d.removed_at IS NULL THEN 1
                         ELSE 2
                     END,
-                    curability_prep.prepared_date ASC
+                    COALESCE(attempt_24h.prepared_at, attempt_7d.prepared_at) ASC
                 """
+            )
+
+            return cursor.fetchall()
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def get_stage_attempt_history(self, preparation_ids):
+        if not preparation_ids:
+            return []
+
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        try:
+            cursor.execute(
+                """
+                SELECT
+                    curability_preparation_id,
+                    stage,
+                    attempt_number,
+                    prepared_at,
+                    prepared_by,
+                    prepared_user.name AS prepared_by_name,
+                    removed_at,
+                    removed_by,
+                    removed_user.name AS removed_by_name,
+                    failed_at,
+                    failed_by,
+                    failed_user.name AS failed_by_name,
+                    repeat_reason
+                FROM curability_stage_attempt
+                JOIN users AS prepared_user
+                ON prepared_user.user_id = curability_stage_attempt.prepared_by
+                LEFT JOIN users AS removed_user
+                ON removed_user.user_id = curability_stage_attempt.removed_by
+                LEFT JOIN users AS failed_user
+                ON failed_user.user_id = curability_stage_attempt.failed_by
+                WHERE curability_preparation_id = ANY(%s)
+                ORDER BY curability_preparation_id, stage, attempt_number
+                """,
+                (preparation_ids,)
             )
 
             return cursor.fetchall()

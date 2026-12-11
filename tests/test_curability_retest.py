@@ -1,0 +1,623 @@
+import unittest
+from datetime import datetime
+from unittest.mock import call, patch
+
+from config.permissions import PERMISSION_KEYS
+from models.curability import CurabilityTest
+from repositories.dashboard_repository import DashboardRepository
+from repositories.curability_repository import CurabilityRepository
+from services.curability_service import CurabilityService
+from tests.auth_test_helpers import mock_active_user_access
+
+
+class CurabilityRetestServiceTests(unittest.TestCase):
+    def test_repeat_requires_stage_reason_and_manual_start_time(self):
+        repository = _RecordingRepeatRepository()
+        service = CurabilityService(repository)
+
+        with self.assertRaisesRegex(ValueError, "minimaal één stap"):
+            service.repeat_curability_stages(
+                12,
+                _Form({"reason": "Failed", "prepared_at": "2026-05-01T10:00"}),
+                7
+            )
+
+        with self.assertRaisesRegex(ValueError, "reden"):
+            service.repeat_curability_stages(
+                12,
+                _Form(
+                    {"reason": " ", "prepared_at": "2026-05-01T10:00"},
+                    {"stage[]": ["24h"]}
+                ),
+                7
+            )
+
+        with self.assertRaisesRegex(ValueError, "startdatum"):
+            service.repeat_curability_stages(
+                12,
+                _Form({"reason": "Failed"}, {"stage[]": ["24h"]}),
+                7
+            )
+
+        self.assertIsNone(repository.call)
+
+    def test_repeat_sends_only_selected_stage_and_manual_start_time(self):
+        repository = _RecordingRepeatRepository()
+        service = CurabilityService(repository)
+        start_time = datetime(2026, 5, 1, 10, 30)
+
+        service.repeat_curability_stages(
+            12,
+            _Form(
+                {
+                    "reason": "The 24-hour sample failed inspection.",
+                    "prepared_at": "2026-05-01T10:30"
+                },
+                {"stage[]": ["24h"]}
+            ),
+            7
+        )
+
+        self.assertEqual(
+            repository.call,
+            (
+                12,
+                ["24h"],
+                "The 24-hour sample failed inspection.",
+                start_time,
+                7
+            )
+        )
+
+
+class CurabilityRetestRepositoryTests(unittest.TestCase):
+    def test_repeating_one_stage_keeps_the_other_stage_untouched(self):
+        connection = _FakeConnection()
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            CurabilityRepository().repeat_curability_stages(
+                12,
+                ["24h"],
+                "Failed inspection",
+                datetime(2026, 5, 1, 10, 30),
+                7
+            )
+
+        updates = [
+            params
+            for query, params in connection.cursor_value.executed
+            if "UPDATE curability_stage_attempt" in query
+        ]
+        inserts = [
+            params
+            for query, params in connection.cursor_value.executed
+            if "INSERT INTO curability_stage_attempt" in query
+        ]
+        self.assertEqual(updates, [(7, "Failed inspection", 401)])
+        self.assertEqual(
+            inserts,
+            [(12, "24h", 2, datetime(2026, 5, 1, 10, 30), 7)]
+        )
+        self.assertTrue(connection.committed)
+
+    def test_repeat_is_rejected_after_final_result_is_saved(self):
+        connection = _FakeConnection(result_exists=True)
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "opgeslagen resultaat"):
+                CurabilityRepository().repeat_curability_stages(
+                    12,
+                    ["24h"],
+                    "Failed inspection",
+                    datetime(2026, 5, 1, 10, 30),
+                    7
+                )
+
+        self.assertTrue(connection.rolled_back)
+        self.assertFalse(any(
+            "UPDATE curability_stage_attempt" in query
+            for query, _ in connection.cursor_value.executed
+        ))
+
+    def test_result_submission_requires_both_active_stages_complete(self):
+        connection = _FakeConnection(completed_stages=["7d"])
+        result = CurabilityTest(
+            sample_id="55",
+            afterstorage_id=None,
+            operator_id=7,
+            remark="",
+            day_1=1.0,
+            temp_day1=20.0,
+            rh_day1=50.0,
+            day_7=2.0,
+            temp_day7=20.0,
+            rh_day7=50.0
+        )
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "Beide actieve"):
+                CurabilityRepository().add_results([result])
+
+        self.assertTrue(connection.rolled_back)
+        self.assertFalse(any(
+            "INSERT INTO curability" in query
+            for query, _ in connection.cursor_value.executed
+        ))
+
+
+class CurabilityRemovalRepositoryTests(unittest.TestCase):
+    def test_removal_is_rejected_before_stage_due_time(self):
+        connection = _FakeConnection(removal_due=False)
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            with self.assertRaisesRegex(ValueError, "kan nog niet"):
+                CurabilityRepository().curability_remove_stage(
+                    12,
+                    "24h",
+                    7
+                )
+
+        self.assertTrue(connection.rolled_back)
+        self.assertFalse(any(
+            "UPDATE curability_stage_attempt" in query
+            for query, _ in connection.cursor_value.executed
+        ))
+
+    def test_due_removal_updates_active_stage(self):
+        connection = _FakeConnection(removal_due=True)
+        with patch(
+            "repositories.curability_repository.get_connection",
+            return_value=connection
+        ):
+            CurabilityRepository().curability_remove_stage(12, "7d", 7)
+
+        updates = [
+            params
+            for query, params in connection.cursor_value.executed
+            if "UPDATE curability_stage_attempt" in query
+        ]
+        self.assertEqual(updates, [(7, 401)])
+        self.assertTrue(connection.committed)
+
+
+class CurabilityRetestDashboardTests(unittest.TestCase):
+    def test_dashboard_uses_active_stage_attempts_for_status(self):
+        repository = DashboardRepository()
+        for method_name in ("get_curability_schedule", "get_curability_tasks"):
+            with self.subTest(method=method_name):
+                cursor = _RecordingReadCursor()
+                getattr(repository, method_name)(cursor)
+
+                self.assertIn("curability_stage_attempt", cursor.query)
+                self.assertIn("failed_at IS NULL", cursor.query)
+                self.assertNotIn(
+                    "curability_preparation.removed_24h_at",
+                    cursor.query
+                )
+                self.assertNotIn(
+                    "curability_prep.removed_7d_at",
+                    cursor.query
+                )
+                if method_name == "get_curability_schedule":
+                    self.assertIn("curability_preparation_id", cursor.query)
+                    self.assertIn("AS stage", cursor.query)
+                    self.assertIn("AS can_remove", cursor.query)
+                    self.assertIn("LOCALTIMESTAMP", cursor.query)
+
+    def test_prep_page_restores_original_two_panel_layout(self):
+        import app as app_module
+
+        now = datetime.now()
+        results = _prep_results(now)
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], results)
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get("/test/curability/curability_prep")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"<th>Ingezet</th>", response.data)
+        self.assertIn(b"<th>Status</th>", response.data)
+        self.assertIn(b"B-99", response.data)
+        self.assertNotIn(b'role="tab"', response.data)
+        self.assertNotIn(b'class="curability-retest-form"', response.data)
+        self.assertNotIn(b"uit de oven", response.data.lower())
+
+    def test_repeat_page_only_lists_batches_eligible_for_repeat(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], _prep_results(datetime.now()))
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get("/test/curability/curability_repeat")
+            overview_response = client.get("/test/curability")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"B-55", response.data)
+        self.assertNotIn(b"B-99", response.data)
+        self.assertIn(b'name="preparation_id"', response.data)
+        self.assertIn(b'value="12"', response.data)
+        self.assertNotIn(b'value="13"', response.data)
+        self.assertNotIn(b'class="curability-retest-form"', response.data)
+        self.assertIn(b"Selecteer een batchnummer", response.data)
+        self.assertEqual(overview_response.status_code, 200)
+        self.assertIn(
+            b'href="/test/curability/curability_repeat"',
+            overview_response.data
+        )
+
+    def test_selected_batch_shows_only_its_history_and_repeat_form(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], _prep_results(datetime.now()))
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get(
+                "/test/curability/curability_repeat?preparation_id=12"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"B-55", response.data)
+        self.assertIn(b"Failed inspection", response.data)
+        self.assertIn(b'class="curability-retest-form"', response.data)
+        self.assertIn(b'value="7d"', response.data)
+        self.assertNotIn(b'value="24h"', response.data)
+        self.assertRegex(
+            response.get_data(as_text=True),
+            r'<option\s+value="12"\s+selected'
+        )
+
+    def test_invalid_or_unavailable_batch_selection_shows_no_form(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], _prep_results(datetime.now()))
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get(
+                "/test/curability/curability_repeat?preparation_id=13"
+            )
+            malformed_response = client.get(
+                "/test/curability/curability_repeat?preparation_id=invalid"
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Deze batch kan niet (meer) worden herhaald.", response.data)
+        self.assertNotIn(b'class="curability-retest-form"', response.data)
+        self.assertIn(b"Selecteer een geldige batch.", malformed_response.data)
+        self.assertNotIn(
+            b'class="curability-retest-form"',
+            malformed_response.data
+        )
+
+    def test_repeat_page_shows_empty_state_when_no_batches_are_eligible(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.get_prep_overview",
+            return_value=([], [])
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.get("/test/curability/curability_repeat")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b'name="preparation_id"', response.data)
+        self.assertIn(b"Geen batches die op dit moment herhaald kunnen worden.", response.data)
+        self.assertNotIn(b'class="curability-retest-form"', response.data)
+
+    def test_repeat_submission_returns_to_the_repeat_page(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.repeat_curability_stages"
+        ) as submit_repeat:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.post(
+                "/test/curability/repeat/12",
+                data={
+                    "stage[]": ["24h"],
+                    "prepared_at": "2026-05-01T10:30",
+                    "reason": "Failed inspection"
+                }
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            response.location.endswith("/test/curability/curability_repeat")
+        )
+        submit_repeat.assert_called_once()
+
+    def test_dashboard_stage_removal_returns_to_dashboard_safely(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.curability.service.curability_remove_stage"
+        ) as remove_stage:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+
+            response = client.post(
+                "/test/curability/remove_7d/42",
+                data={"return_to": "dashboard"}
+            )
+            external_target_response = client.post(
+                "/test/curability/remove_24h/43",
+                data={"return_to": "https://example.invalid"}
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.location.endswith("/"))
+        self.assertEqual(external_target_response.status_code, 302)
+        self.assertTrue(
+            external_target_response.location.endswith(
+                "/test/curability/curability_prep"
+            )
+        )
+        self.assertEqual(
+            remove_stage.call_args_list,
+            [
+                    call(42, "7d", 17),
+                    call(43, "24h", 17)
+            ]
+        )
+
+    def test_dashboard_stage_removal_requires_curability_permission(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"dashboard.view"}
+        ), patch(
+            "routes.curability.service.curability_remove_stage"
+        ) as remove_stage:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                    session["user_id"] = 17
+                    session["role"] = "dashboard-only"
+
+            response = client.post(
+                    "/test/curability/remove_24h/43",
+                    data={"return_to": "dashboard"}
+            )
+
+        self.assertEqual(response.status_code, 403)
+        remove_stage.assert_not_called()
+
+
+def _prep_results(now):
+    return [{
+        "curability_preparation_id": 12,
+        "sample_id": 55,
+        "afterstorage_id": None,
+        "display_name": "B-55",
+        "product_name": "Product A",
+        "prepared_date": now,
+        "day1_attempt_number": 2,
+        "day1_prepared_at": now,
+        "day1_removed_at": None,
+        "day7_attempt_number": 1,
+        "day7_prepared_at": now,
+        "day7_removed_at": now,
+        "attempt_history": {
+            "24h": [{
+                "attempt_number": 1,
+                "prepared_at": now,
+                "prepared_by_name": "Operator A",
+                "removed_at": now,
+                "removed_by_name": "Operator A",
+                "failed_at": now,
+                "failed_by_name": "Operator B",
+                "repeat_reason": "Failed inspection"
+            }, {
+                "attempt_number": 2,
+                "prepared_at": now,
+                "prepared_by_name": "Operator B",
+                "removed_at": None,
+                "removed_by_name": None,
+                "failed_at": None,
+                "failed_by_name": None,
+                "repeat_reason": None
+            }],
+            "7d": [{
+                "attempt_number": 1,
+                "prepared_at": now,
+                "prepared_by_name": "Operator A",
+                "removed_at": now,
+                "removed_by_name": "Operator A",
+                "failed_at": None,
+                "failed_by_name": None,
+                "repeat_reason": None
+            }]
+        }
+    }, {
+        "curability_preparation_id": 13,
+        "sample_id": 99,
+        "afterstorage_id": None,
+        "display_name": "B-99",
+        "product_name": "Product B",
+        "prepared_date": now,
+        "day1_attempt_number": 1,
+        "day1_prepared_at": now,
+        "day1_removed_at": None,
+        "day7_attempt_number": 1,
+        "day7_prepared_at": now,
+        "day7_removed_at": None,
+        "attempt_history": {"24h": [], "7d": []}
+    }]
+
+
+class _Form(dict):
+    def __init__(self, values=None, lists=None):
+        super().__init__(values or {})
+        self.lists = lists or {}
+
+    def getlist(self, name):
+        return self.lists.get(name, [])
+
+
+class _RecordingRepeatRepository:
+    def __init__(self):
+        self.call = None
+
+    def repeat_curability_stages(
+        self,
+        preparation_id,
+        stages,
+        reason,
+        prepared_at,
+        operator_id
+    ):
+        self.call = (
+            preparation_id,
+            stages,
+            reason,
+            prepared_at,
+            operator_id
+        )
+
+
+class _FakeConnection:
+    def __init__(
+        self,
+        result_exists=False,
+        completed_stages=None,
+        removal_due=True
+    ):
+        self.cursor_value = _FakeCursor(
+            result_exists,
+            completed_stages or [],
+            removal_due
+        )
+        self.committed = False
+        self.rolled_back = False
+
+    def cursor(self):
+        return self.cursor_value
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        pass
+
+
+class _FakeCursor:
+    def __init__(self, result_exists, completed_stages, removal_due):
+        self.result_exists = result_exists
+        self.completed_stages = completed_stages
+        self.removal_due = removal_due
+        self.executed = []
+        self.fetchone_result = None
+        self.fetchall_result = []
+
+    def execute(self, query, params=None):
+        self.executed.append((query, params))
+        normalized_query = " ".join(query.split()).lower()
+        self.fetchone_result = None
+        self.fetchall_result = []
+
+        if "select sample_id, afterstorage_id" in normalized_query:
+            self.fetchone_result = (55, None)
+        elif "select 1 from curability" in normalized_query:
+            if self.result_exists:
+                self.fetchone_result = (1,)
+        elif (
+            "select curability_stage_attempt_id, removed_at, case"
+            in normalized_query
+        ):
+            self.fetchone_result = (401, None, self.removal_due)
+        elif (
+            "select curability_stage_attempt_id, attempt_number, removed_at"
+            in normalized_query
+        ):
+            self.fetchone_result = (401, 1, datetime(2026, 4, 30, 10, 0))
+        elif "select curability_preparation_id" in normalized_query:
+            self.fetchone_result = (12,)
+        elif "select stage from curability_stage_attempt" in normalized_query:
+            self.fetchall_result = [(stage,) for stage in self.completed_stages]
+
+    def fetchone(self):
+        return self.fetchone_result
+
+    def fetchall(self):
+        return self.fetchall_result
+
+    def close(self):
+        pass
+
+
+class _RecordingReadCursor:
+    def execute(self, query):
+        self.query = query
+
+    def fetchall(self):
+        return []
+
+
+if __name__ == "__main__":
+    unittest.main()

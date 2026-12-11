@@ -34,14 +34,17 @@ class CurabilityPrepOrderingTests(unittest.TestCase):
 
         ordering = cursor.query.split("ORDER BY", 1)[1]
         self.assertIn(
-            "WHEN curability_prep.removed_24h_at IS NULL THEN 0",
+            "WHEN attempt_24h.removed_at IS NULL THEN 0",
             ordering
         )
         self.assertIn(
-            "WHEN curability_prep.removed_7d_at IS NULL THEN 1",
+            "WHEN attempt_7d.removed_at IS NULL THEN 1",
             ordering
         )
-        self.assertIn("curability_prep.prepared_date ASC", ordering)
+        self.assertIn(
+            "COALESCE(attempt_24h.prepared_at, attempt_7d.prepared_at) ASC",
+            ordering
+        )
 
 
 if __name__ == "__main__":

@@ -60,23 +60,98 @@ def curability_prep():
         now=datetime.now()
     )
 
+@curability_bp.route("/curability/curability_repeat", methods=["GET"])
+@permission_required("test.curability")
+def curability_repeat_page():
+    _, results = service.get_prep_overview()
+    repeat_candidates = [
+        sample for sample in results
+        if sample["day1_removed_at"] or sample["day7_removed_at"]
+    ]
+    raw_preparation_id = request.args.get("preparation_id")
+    selected_preparation_id = request.args.get("preparation_id", type=int)
+    selected_sample = next(
+        (
+            sample for sample in repeat_candidates
+            if sample["curability_preparation_id"] == selected_preparation_id
+        ),
+        None
+    )
+
+    if raw_preparation_id is not None and selected_preparation_id is None:
+        flash("Selecteer een geldige batch.", "error")
+    elif selected_preparation_id is not None and selected_sample is None:
+        flash("Deze batch kan niet (meer) worden herhaald.", "error")
+
+    return render_template(
+        "tests/curability/curability_repeat.html",
+        repeat_candidates=repeat_candidates,
+        selected_sample=selected_sample,
+        selected_preparation_id=selected_preparation_id
+    )
+
+def _curability_removal_redirect(return_to_dashboard):
+    endpoint = (
+        "dashboard.dashboard"
+        if return_to_dashboard
+        else "curability.curability_prep"
+    )
+    return redirect(url_for(endpoint))
+
+
 @curability_bp.route("/curability/remove_24h/<int:curability_preparation_id>", methods=["POST"])
 @permission_required("test.curability")
 def curability_remove_24h(curability_preparation_id):
-    service.curability_remove_24h(
-        curability_preparation_id
-    )
-    return redirect(
-        url_for("curability.curability_prep")
-    )
+    return_to_dashboard = request.form.get("return_to") == "dashboard"
+    try:
+        service.curability_remove_stage(
+            curability_preparation_id,
+            "24h",
+            session["user_id"]
+        )
+        if return_to_dashboard:
+            flash("24-uurs stap als uitgehaald geregistreerd.", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+
+    return _curability_removal_redirect(return_to_dashboard)
 
 
 @curability_bp.route("/curability/remove_7d/<int:curability_preparation_id>", methods=["POST"])
 @permission_required("test.curability")
 def curability_remove_7d(curability_preparation_id):
-    service.curability_remove_7d(curability_preparation_id)
+    return_to_dashboard = request.form.get("return_to") == "dashboard"
+    try:
+        service.curability_remove_stage(
+            curability_preparation_id,
+            "7d",
+            session["user_id"]
+        )
+        if return_to_dashboard:
+            flash("7-daagse stap als uitgehaald geregistreerd.", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+
+    return _curability_removal_redirect(return_to_dashboard)
+
+@curability_bp.route(
+    "/curability/repeat/<int:curability_preparation_id>",
+    methods=["POST"]
+)
+@permission_required("test.curability")
+def curability_repeat(curability_preparation_id):
+    try:
+        service.repeat_curability_stages(
+            curability_preparation_id,
+            request.form,
+            session["user_id"]
+        )
+        flash("De geselecteerde stap(pen) zijn opnieuw ingepland.", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+
     return redirect(
-        url_for("curability.curability_prep")
+        url_for("curability.curability_repeat_page")
     )
 
 

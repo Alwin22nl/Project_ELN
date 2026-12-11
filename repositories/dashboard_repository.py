@@ -27,34 +27,51 @@ class DashboardRepository:
     def get_curability_schedule(self, cursor):
         cursor.execute(
             """
-            SELECT *
+            SELECT
+                curability_schedule.*,
+                curability_schedule.due_time <= LOCALTIMESTAMP AS can_remove
             FROM (
                 SELECT
                     samples.sample_id,
+                    curability_prep.curability_preparation_id,
                     CASE
-                        WHEN curability_preparation.afterstorage_id IS NOT NULL
+                        WHEN attempt_24h.removed_at IS NULL THEN '24h'
+                        WHEN attempt_7d.removed_at IS NULL THEN '7d'
+                    END AS stage,
+                    CASE
+                        WHEN curability_prep.afterstorage_id IS NOT NULL
                             THEN samples.batch_nr || ' AS'
                         ELSE samples.batch_nr
                     END AS batch_nr,
                     products.product_name,
                     samples.prod_date,
                     CASE
-                        WHEN curability_preparation.removed_24h_at IS NULL
+                        WHEN attempt_24h.removed_at IS NULL
                             THEN '24h sample Uithalen'
-                        WHEN curability_preparation.removed_7d_at IS NULL
+                        WHEN attempt_7d.removed_at IS NULL
                             THEN '7d sample Uithalen'
                     END AS action,
                     CASE
-                        WHEN curability_preparation.removed_24h_at IS NULL
-                            THEN curability_preparation.prepared_date + INTERVAL '1 day'
-                        WHEN curability_preparation.removed_7d_at IS NULL
-                            THEN curability_preparation.prepared_date + INTERVAL '7 days'
+                        WHEN attempt_24h.removed_at IS NULL
+                            THEN attempt_24h.prepared_at + INTERVAL '1 day'
+                        WHEN attempt_7d.removed_at IS NULL
+                            THEN attempt_7d.prepared_at + INTERVAL '7 days'
                     END AS due_time
                 FROM samples
                 JOIN products
                 ON products.product_id = samples.product_id
-                LEFT JOIN curability_preparation
-                ON curability_preparation.sample_id = samples.sample_id
+                LEFT JOIN curability_preparation AS curability_prep
+                ON curability_prep.sample_id = samples.sample_id
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
             ) curability_schedule
@@ -484,10 +501,10 @@ class DashboardRepository:
                     products.product_name,
                     NULL::INTEGER AS afterstorage_id,
                     CASE
-                        WHEN curability_preparation.prepared_date IS NULL
+                        WHEN curability_prep.curability_preparation_id IS NULL
                             THEN 'Inzetten'
-                        WHEN curability_preparation.removed_24h_at IS NOT NULL
-                        AND curability_preparation.removed_7d_at IS NOT NULL
+                        WHEN attempt_24h.removed_at IS NOT NULL
+                        AND attempt_7d.removed_at IS NOT NULL
                         AND (
                             curability.day_1 IS NULL
                             OR curability.day_7 IS NULL
@@ -498,10 +515,22 @@ class DashboardRepository:
                 FROM samples
                 JOIN products
                 ON products.product_id = samples.product_id
-                LEFT JOIN curability_preparation
-                ON curability_preparation.sample_id = samples.sample_id
+                LEFT JOIN curability_preparation AS curability_prep
+                ON curability_prep.sample_id = samples.sample_id
+                AND curability_prep.afterstorage_id IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
                 LEFT JOIN curability
                 ON curability.sample_id = samples.sample_id
+                AND curability.afterstorage_id IS NULL
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
                     AND EXISTS (
@@ -525,8 +554,8 @@ class DashboardRepository:
                         CASE
                             WHEN curability_prep.afterstorage_id IS NULL
                                 THEN 'Inzetten'
-                            WHEN curability_prep.removed_24h_at IS NOT NULL
-                            AND curability_prep.removed_7d_at IS NOT NULL
+                            WHEN attempt_24h.removed_at IS NOT NULL
+                            AND attempt_7d.removed_at IS NOT NULL
                             AND (
                                 curability.day_1 IS NULL
                                 OR curability.day_7 IS NULL
@@ -543,6 +572,16 @@ class DashboardRepository:
                 ON products.product_id = samples.product_id
                 LEFT JOIN curability_preparation AS curability_prep
                 ON curability_prep.afterstorage_id = after_storage.afterstorage_id
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
                 WHERE
                 after_storage.removed_from_oven IS NOT NULL
                 ) curability_as_tasks 
