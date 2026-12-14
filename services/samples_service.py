@@ -1,4 +1,4 @@
-from datetime import date, timedelta, datetime
+from datetime import date, datetime
 from models.samples import Samples
 
 class SamplesService:
@@ -41,79 +41,15 @@ class SamplesService:
         products = self.repository.get_products()
         samples = self.repository.get_recent_samples()
 
-        if not samples:
-            return products, []
-
-        sample_ids = [
-            sample["sample_id"]
-            for sample in samples
-        ]
-
-        product_ids = list([
-            sample["product_id"]
-            for sample in samples
-        ])
-
-        requirements = self.repository.get_required_tests(
-            product_ids
-        )
-
-        completed_tests = {}
-
-        completed_rows = self.repository.get_completed_tests(
-            sample_ids
-        )
-
-        required_tests = {}
-
-        for row in requirements:
-            required_tests.setdefault(
-                row["product_id"],
-                set()
-            ).add(
-                row["test_type_id"]
-            )
-
-        sample_list = []
-        current_date = date.today()
-
-        for sample in samples:
-            due_date = (
-                sample["prod_date"]
-                + timedelta(days=7)
-            )
-
-            required = required_tests.get(
-                sample["sample_id"],
-                set()
-            )
-
-            completed = completed_tests.get(
-                sample["sample_id"],
-                set()
-            )
-
-            all_tests_completed = (
-                bool(required)
-                and required.issubset(completed)
-            )
-
-            if all_tests_completed:
-                status = "🟢 Completed"
-
-            elif current_date < due_date:
-                status = "🔴 Wait with Testing"
-
-            else: 
-                status = "🟠 Available for Testing / in progress"
-
-            sample_list.append({
+        sample_list = [
+            {
                 "batch_nr": sample["batch_nr"],
                 "product": sample["product_name"],
                 "prod_date": sample["prod_date"],
-                "due_date": due_date,
-                "status": status,
-            })
+                "after_storage_required": sample["after_storage_required"],
+            }
+            for sample in samples
+        ]
 
         return products, sample_list
 

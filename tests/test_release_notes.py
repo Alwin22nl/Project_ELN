@@ -45,6 +45,7 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertIn(b"Dashboard tensile tasks are ordered Opmeten, Testen, then Inzetten", response.data)
         self.assertIn(b"Adhesion and EPDM Adhesion tests can be saved with unavailable", response.data)
+        self.assertIn(b"The batch registration table now marks batches requiring After Storage", response.data)
         self.assertIn(
             b"New batches follow their product's test requirements and frequency",
             response.data

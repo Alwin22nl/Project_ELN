@@ -137,6 +137,7 @@ class SampleRepository:
                     samples.batch_nr,
                     samples.prod_date,
                     samples.product_id,
+                    samples.after_storage_required,
                     products.product_name
                 FROM samples
                 JOIN products
@@ -150,106 +151,6 @@ class SampleRepository:
             return cursor.fetchall()
 
         finally:
-            cursor.close()
-            connection.close()
-
-    def get_required_tests(self, product_ids):
-        connection = get_connection()
-        cursor = get_dict_cursor(connection)
-
-        try:
-            cursor.execute(
-                """
-                SELECT
-                    product_id,
-                    test_type_id
-                FROM product_test_requirements
-                WHERE product_id = ANY(%s)
-                """,
-                (product_ids,)
-            )
-
-            return cursor.fetchall()
-
-        finally:
-            cursor.close()
-            connection.close()
-
-    def get_completed_tests(self, sample_ids):
-        connection = get_connection()
-        cursor = get_dict_cursor(connection)
-
-        try:
-            cursor.execute(
-                """
-                SELECT 1 AS test_type_id, sample_id
-                FROM rheology
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 2 AS test_type_id, sample_id
-                FROM curability
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 3 AS test_type_id, sample_id
-                FROM shore_a
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 4 AS test_type_id, sample_id
-                FROM density
-                WHERE sample_id = ANY(%s)
-
-                UNION    
-
-                SELECT 5 AS test_type_id, sample_id
-                FROM tensile_strength
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 6 AS test_type_id, sample_id
-                FROM adhesion
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 7 AS test_type_id, sample_id
-                FROM epdm_adhesion
-                WHERE sample_id = ANY(%s)
-
-                UNION
-
-                SELECT 8 AS test_type_id, sample_id
-                FROM initial_tack
-                WHERE sample_id = ANY(%s)
-
-                UNION 
-
-                SELECT 9 AS test_type_id, sample_id
-                FROM skinformation
-                WHERE sample_id = ANY(%s)                           
-                """,
-                (
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                    sample_ids,
-                )
-            )
-
-            return cursor.fetchall()
-
-        finally: 
             cursor.close()
             connection.close()
 
