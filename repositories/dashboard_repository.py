@@ -592,7 +592,7 @@ class DashboardRepository:
                 after_storage.removed_from_oven IS NOT NULL
                 ) curability_as_tasks 
                 WHERE action IS NOT NULL
-            ORDER BY prod_date, sample_id
+            ORDER BY action, prod_date, sample_id
             LIMIT 25;
             """
         )
