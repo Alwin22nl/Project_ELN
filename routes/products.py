@@ -23,22 +23,26 @@ service = ProductService(repository)
 @product_bp.route("/products", methods=["GET", "POST"])
 @permission_required_any("products.view", "products.manage")
 def products():
+    error = None
+    form_data = None
     if request.method == "POST":
         if not has_permission("products.manage"):
             abort(403)
 
-        service.create_product(
-            request.form
-        )
+        form_data = request.form
+        error = service.create_product(form_data)
 
-        return redirect(
-            url_for(".products")
-        )
+        if not error:
+            return redirect(
+                url_for(".products")
+            )
 
     products, tests = service.get_products_overview()
 
     return render_template(
         "products.html",
         products=products,
-        tests=tests
+        tests=tests,
+        error=error,
+        form_data=form_data
     )

@@ -67,7 +67,15 @@ class ProductsRepository:
                     product_code,
                     product_name
                 FROM products
-                ORDER BY product_code
+                ORDER BY
+                    CASE
+                        WHEN product_code IS NULL THEN NULL
+                        ELSE CAST(
+                            COALESCE(NULLIF(LTRIM(product_code, '0'), ''), '0')
+                            AS numeric
+                        )
+                    END NULLS LAST,
+                    product_id
                 """
             )
 
