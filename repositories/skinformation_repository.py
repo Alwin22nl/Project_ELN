@@ -298,10 +298,16 @@ class SkinformationRepository:
                 WHERE samples.prod_date <= CURRENT_DATE -7
                     AND skinformation.sample_id IS NULL
                     AND product_test_requirements.test_type_id = 9
-                    AND MOD(
-                        samples.batch_sequence,
-                        product_test_requirements.frequency     
-                    ) = 0
+                    AND (
+                        MOD(
+                            samples.batch_sequence,
+                            product_test_requirements.frequency
+                        ) = 0
+                        OR (
+                            samples.use_updated_test_eligibility
+                            AND samples.batch_sequence = 1
+                        )
+                    )
                 UNION ALL
                 SELECT 
                     samples.sample_id,
@@ -317,6 +323,19 @@ class SkinformationRepository:
                     ON products.product_id = samples.product_id
                 WHERE after_storage.removed_from_oven IS NOT NULL
                     AND skinformation.afterstorage_id IS NULL
+                    AND (
+                        NOT samples.use_updated_test_eligibility
+                        OR EXISTS (
+                            SELECT 1
+                            FROM product_test_requirements AS ptr
+                            WHERE ptr.product_id = samples.product_id
+                            AND ptr.test_type_id = 9
+                            AND (
+                                samples.batch_sequence = 1
+                                OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                            )
+                        )
+                    )
                 ORDER BY sample_id
                 """    
             )

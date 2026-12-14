@@ -9,6 +9,9 @@ class SamplesService:
         batch_nr = form["batch_nr"]
         raw_product_id = form.get("product_id", "").strip()
 
+        if len(batch_nr) > 25:
+            return "Batch Nummer mag maximaal 25 tekens bevatten."
+
         try:
             product_id = int(raw_product_id)
         except (TypeError, ValueError):

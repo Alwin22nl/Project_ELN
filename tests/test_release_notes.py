@@ -43,6 +43,10 @@ class ReleaseNotesTests(unittest.TestCase):
             b"Curability task list is now ordered by action",
             response.data
         )
+        self.assertIn(
+            b"New batches follow their product's test requirements and frequency",
+            response.data
+        )
         self.assertIn(b"moves to the next form field", response.data)
         self.assertIn(b"Curability temperature and RH fields", response.data)
         self.assertIn(b"Curability repeats use a separate page", response.data)

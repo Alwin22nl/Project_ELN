@@ -575,6 +575,11 @@ class CurabilityRepository:
                 WHERE ptr.test_type_id = 2
                 AND after_storage.removed_from_oven IS NOT NULL
                 AND curability_prep.afterstorage_id IS NULL
+                AND (
+                    NOT samples.use_updated_test_eligibility
+                    OR samples.batch_sequence = 1
+                    OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                )
                 ORDER BY product_name, sample_id
                 """
             )

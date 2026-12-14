@@ -45,6 +45,29 @@ class SampleRegistrationTests(unittest.TestCase):
         repository.get_next_sequence.assert_called_once_with(12)
         repository.add_sample.assert_called_once()
 
+    def test_batch_number_accepts_25_characters_and_rejects_longer(self):
+        repository = Mock()
+        repository.product_exists.return_value = True
+        repository.batch_exists.return_value = False
+        service = SamplesService(repository)
+        form = {
+            "batch_nr": "B" * 25,
+            "prod_date": "2026-12-01",
+            "product_id": "12",
+            "remark": ""
+        }
+
+        self.assertIsNone(service.register_sample(form))
+        self.assertEqual(repository.add_sample.call_args.args[0].batch_nr, "B" * 25)
+
+        repository.reset_mock()
+        form["batch_nr"] = "B" * 26
+        self.assertEqual(
+            service.register_sample(form),
+            "Batch Nummer mag maximaal 25 tekens bevatten."
+        )
+        repository.add_sample.assert_not_called()
+
     def test_creation_form_requires_an_explicit_product_selection(self):
         import app as app_module
 
