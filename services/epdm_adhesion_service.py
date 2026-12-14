@@ -1,4 +1,5 @@
 from models.epdm_adhesion import EpdmAdhesionPrep, EpdmAdhesionTest
+from services.adhesion_measurements import parse_adhesion_measurements
 from services.limit_processing_service import get_limit_processing_service
 
 class EpdmService:
@@ -24,38 +25,18 @@ class EpdmService:
         if self.repository.epdm_adhesion_exists(sample_id):
             raise ValueError("Resultaat voor deze batch bestaat al!")
 
+        measurements = parse_adhesion_measurements(form, "epdm_adhesion")
         result = EpdmAdhesionTest(
             sample_id=sample_id,
             operator_id=operator_id,
             remark=form["remark"],
-            europees=form["europees"],
-            trc=form["trc"],
-            carlisle=form["carlisle"],
-            rubber=form["rubber"],
-            copper=form["copper"],
-            wood=form["wood"],
-            aluminium=form["aluminium"],
-            aluminium_anod=form["aluminium_anod"],
-            lead=form["lead"],
-            rvs=form["rvs"],
-            concrete=form["concrete"],
-            glass=form["glass"],
-            pvc=form["pvc"],
-            pmma=form["pmma"],
-            pc=form["pc"],            
+            **measurements
         )
         self.repository.submit_test_results(result)
         get_limit_processing_service().process_test(
             sample_id=sample_id,
             test_key="epdm_adhesion",
-            results={
-                field_name: getattr(result, field_name)
-                for field_name in (
-                    "europees", "trc", "carlisle", "rubber", "copper",
-                    "wood", "aluminium", "aluminium_anod", "lead", "rvs",
-                    "concrete", "glass", "pvc", "pmma", "pc"
-                )
-            }
+            results=measurements
         )
 
     def get_prep_overview(self):
