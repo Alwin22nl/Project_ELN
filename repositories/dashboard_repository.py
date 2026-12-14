@@ -370,7 +370,15 @@ class DashboardRepository:
                     )
             ) tensile_tasks
             WHERE action IS NOT NULL        
-            ORDER BY prod_date, sample_id
+            ORDER BY
+                CASE action
+                    WHEN 'Opmeten' THEN 0
+                    WHEN 'Testen' THEN 1
+                    WHEN 'Inzetten' THEN 2
+                    ELSE 3
+                END,
+                prod_date,
+                sample_id
             LIMIT 25;
             """
         )
@@ -421,7 +429,14 @@ class DashboardRepository:
                     )
             ) shore_a_tasks
             WHERE action IS NOT NULL
-            ORDER BY prod_date, sample_id
+            ORDER BY
+                CASE action
+                    WHEN 'Testen' THEN 0
+                    WHEN 'Inzetten' THEN 1
+                    ELSE 2
+                END,
+                prod_date,
+                sample_id
             LIMIT 25;
             """
         )

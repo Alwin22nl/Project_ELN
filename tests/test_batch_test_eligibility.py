@@ -48,7 +48,7 @@ def _page_query(module, repository_class, method):
     return cursor.query
 
 
-def _sqlite_query(query):
+def _sqlite_query(query, keep_order=False):
     query = re.sub(r"::(?:integer|date)", "", query, flags=re.IGNORECASE)
     query = re.sub(
         r"CURRENT_DATE\s*-\s*(?:INTERVAL\s*)?'7\s*days?'", "DATE('now', '-7 days')",
@@ -59,7 +59,9 @@ def _sqlite_query(query):
         flags=re.IGNORECASE
     )
     query = re.sub(r"\bepdm_prep IS NULL\b", "epdm_prep.sample_id IS NULL", query)
-    return re.sub(r"\bORDER BY\b[\s\S]*$", "", query, flags=re.IGNORECASE)
+    if not keep_order:
+        query = re.sub(r"\bORDER BY\b[\s\S]*$", "", query, flags=re.IGNORECASE)
+    return query
 
 
 class BatchTestEligibilityTests(unittest.TestCase):
@@ -199,6 +201,43 @@ class BatchTestEligibilityTests(unittest.TestCase):
                 self.assertNotIn(1, {row[0] for row in page})
                 self.assertNotIn(2, {row[0] for row in dashboard})
                 self.assertNotIn(2, {row[0] for row in page})
+
+    def test_tensile_and_shore_tasks_are_ordered_before_limiting(self):
+        self.db.execute("DELETE FROM after_storage")
+        self.db.execute("DELETE FROM samples")
+        self.db.executemany(
+            "INSERT INTO samples VALUES (?, ?, ?, 1, 2, TRUE)",
+            [(sample_id, str(sample_id), "2019-01-01") for sample_id in range(1, 29)]
+            + [
+                (60, "60", "2021-01-03"),
+                (61, "61", "2021-01-01"),
+                (62, "62", "2021-01-01"),
+                (70, "70", "2020-03-01"),
+                (71, "71", "2020-02-01"),
+            ]
+        )
+        self.db.executemany(
+            "INSERT INTO tensile_strength_preparation VALUES (?, '2020-01-01')",
+            [(sample_id,) for sample_id in (60, 61, 62, 70, 71)]
+        )
+        self.db.executemany(
+            "INSERT INTO tensile_specimen VALUES (?)",
+            [(70,), (71,)]
+        )
+        self.db.executemany(
+            "INSERT INTO shore_a_preparation VALUES (?, '2020-01-01')",
+            [(60,), (61,), (62,)]
+        )
+
+        for method, expected in (
+            ("get_tensile_tasks", [61, 62, 60, 71, 70] + list(range(1, 21))),
+            ("get_shore_a_tasks", [61, 62, 60] + list(range(1, 23))),
+        ):
+            with self.subTest(method=method):
+                cursor = _QueryCursor()
+                getattr(DashboardRepository(), method)(cursor)
+                rows = self.db.execute(_sqlite_query(cursor.query, keep_order=True)).fetchall()
+                self.assertEqual([row[0] for row in rows], expected)
 
 
 if __name__ == "__main__":
