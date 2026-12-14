@@ -29,13 +29,25 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
+        self.assertIn(b"v0.10.4", response.data)
         self.assertIn(b"v0.10.3", response.data)
         self.assertIn(b"v0.10.2", response.data)
         self.assertIn(b"v0.10.1", response.data)
         self.assertIn(b"v0.10.0", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
-            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.3',
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.4',
+            response.data
+        )
+        self.assertIn(
+            b"Curability task list is now ordered by action",
+            response.data
+        )
+        self.assertIn(b"Dashboard tensile tasks are ordered Opmeten, Testen, then Inzetten", response.data)
+        self.assertIn(b"Adhesion and EPDM Adhesion tests can be saved with unavailable", response.data)
+        self.assertIn(b"The batch registration table now marks batches requiring After Storage", response.data)
+        self.assertIn(
+            b"New batches follow their product's test requirements and frequency",
             response.data
         )
         self.assertIn(b"moves to the next form field", response.data)

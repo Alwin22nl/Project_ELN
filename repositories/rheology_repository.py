@@ -125,10 +125,13 @@ class RheologyRepository:
                     ON rheology.sample_id = samples.sample_id
                 WHERE ptr.test_type_id = 1
                     AND samples.prod_date <= CURRENT_DATE -7
-                    AND MOD(
-                        samples.batch_sequence,
-                        ptr.frequency
-                    ) = 0
+                    AND (
+                        MOD(samples.batch_sequence, ptr.frequency) = 0
+                        OR (
+                            samples.use_updated_test_eligibility
+                            AND samples.batch_sequence = 1
+                        )
+                    )
                     AND rheology.rheology_id IS NULL
                 UNION ALL
                 SELECT 
@@ -148,6 +151,11 @@ class RheologyRepository:
                 WHERE ptr.test_type_id = 1
                     AND after_storage.removed_from_oven IS NOT NULL
                     AND rheology.afterstorage_id IS NULL
+                    AND (
+                        NOT samples.use_updated_test_eligibility
+                        OR samples.batch_sequence = 1
+                        OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                    )
                 ORDER BY product_name, sample_id
                 """
             )

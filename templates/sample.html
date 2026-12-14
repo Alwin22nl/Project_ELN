@@ -102,18 +102,18 @@ Zettex ELN
         <table>
 
             <tr>
-                <th>Status</th>
                 <th>Batch</th>
                 <th>Product</th>
                 <th>Productie Datum</th>
+                <th>After storage</th>
             </tr>
 
             {% for sample in samples %}
             <tr>
-                <td>{{ sample.status }}</td>
                 <td>{{ sample.batch_nr }}</td>
                 <td>{{ sample.product }}</td>
                 <td>{{ sample.prod_date.strftime("%d-%m-%Y") }}</td>
+                <td>{% if sample.after_storage_required %}✓{% endif %}</td>
              </tr>
 
             {% endfor %}

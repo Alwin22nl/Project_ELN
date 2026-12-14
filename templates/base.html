@@ -267,7 +267,7 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.10.3
+                        v0.10.4
                     </button>
                 </div>
             </nav>
@@ -345,7 +345,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.3</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.10.4</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -354,6 +354,35 @@
                     >
                     ×
                 </button>
+            </div>
+            <ul>
+                    <li>
+                        The dashboard Curability task list is now ordered by action
+                        (Inzetten first, then Opmeten), then by production date.
+                    </li>
+                    <li>
+                        Dashboard tensile tasks are ordered Opmeten, Testen, then Inzetten;
+                        Hardheid tasks are ordered Testen, then Inzetten. Within each action,
+                        the oldest production dates appear first.
+                    </li>
+                    <li>
+                        Adhesion and EPDM Adhesion tests can be saved with unavailable
+                        substrates left blank. At least one result is required, and saving
+                        marks the test as complete.
+                    </li>
+                    <li>
+                        The batch registration table now marks batches requiring After Storage
+                        instead of showing the testing status.
+                    </li>
+                    <li>
+                        New batches follow their product's test requirements and frequency
+                        for initial and After Storage tests. The first batch and each
+                        frequency-matching batch are eligible; existing batches keep their
+                        previous eligibility rules.
+                    </li>
+            </ul>
+            <div class="release-notes-header">
+                <h2>Release notes — v0.10.3</h2>
             </div>
             <ul>
                     <li>

@@ -1,4 +1,6 @@
+import sqlite3
 import unittest
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import call, patch
@@ -337,6 +339,72 @@ class CurabilityDiscardMigrationTests(unittest.TestCase):
 
 
 class CurabilityRetestDashboardTests(unittest.TestCase):
+    def test_curability_tasks_respect_each_products_requirement(self):
+        cursor = _RecordingReadCursor()
+        DashboardRepository().get_curability_tasks(cursor)
+        query = cursor.query.replace(
+            "NULL::INTEGER", "NULL"
+        ).replace(
+            "CURRENT_DATE - INTERVAL '7 days'", "DATE('now', '-7 days')"
+        )
+
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.executescript(
+                """
+                CREATE TABLE products (product_id INTEGER, product_name TEXT);
+                CREATE TABLE samples (
+                    sample_id INTEGER, batch_nr TEXT, prod_date TEXT,
+                    product_id INTEGER, batch_sequence INTEGER DEFAULT 1,
+                    use_updated_test_eligibility BOOLEAN DEFAULT TRUE
+                );
+                CREATE TABLE product_test_requirements (
+                    product_id INTEGER, test_type_id INTEGER,
+                    frequency INTEGER DEFAULT 1
+                );
+                CREATE TABLE after_storage (
+                    afterstorage_id INTEGER, sample_id INTEGER,
+                    removed_from_oven TEXT
+                );
+                CREATE TABLE curability_preparation (
+                    curability_preparation_id INTEGER, sample_id INTEGER,
+                    afterstorage_id INTEGER
+                );
+                CREATE TABLE curability_stage_attempt (
+                    curability_preparation_id INTEGER, stage TEXT,
+                    removed_at TEXT, failed_at TEXT, discarded_at TEXT
+                );
+                CREATE TABLE curability (
+                    sample_id INTEGER, afterstorage_id INTEGER,
+                    day_1 REAL, day_7 REAL
+                );
+                INSERT INTO products VALUES (1, 'Required'), (2, 'Not required');
+                INSERT INTO product_test_requirements (product_id, test_type_id)
+                    VALUES (1, 2), (2, 1);
+                INSERT INTO samples (sample_id, batch_nr, prod_date, product_id) VALUES
+                    (1, 'A', '2020-01-01', 1),
+                    (2, 'B', '2020-01-01', 1),
+                    (3, 'C', '2020-01-01', 2),
+                    (4, 'D', '2020-01-01', 2);
+                INSERT INTO after_storage VALUES
+                    (11, 1, '2020-02-01'), (12, 2, '2020-02-01'),
+                    (13, 3, '2020-02-01'), (14, 4, '2020-02-01');
+                INSERT INTO curability_preparation VALUES
+                    (21, 2, 12), (22, 4, 14);
+                INSERT INTO curability_stage_attempt VALUES
+                    (21, '24h', '2020-02-02', NULL, NULL),
+                    (21, '7d', '2020-02-08', NULL, NULL),
+                    (22, '24h', '2020-02-02', NULL, NULL),
+                    (22, '7d', '2020-02-08', NULL, NULL);
+                """
+            )
+            tasks = connection.execute(query).fetchall()
+
+        self.assertEqual(
+            {(row[0], row[4], row[5]) for row in tasks},
+            {(1, None, "Inzetten"), (2, None, "Inzetten"),
+             (1, 11, "Inzetten"), (2, 12, "Opmeten")}
+        )
+
     def test_dashboard_uses_active_stage_attempts_for_status(self):
         repository = DashboardRepository()
         for method_name in ("get_curability_schedule", "get_curability_tasks"):
