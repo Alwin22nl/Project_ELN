@@ -241,45 +241,52 @@ const tooltip =
 
 const detailCache = {};
 
-function positionTooltip(event) {
+let activeCell = null;
+let pointerInCell = false;
+let closeTimer = null;
+let requestId = 0;
 
-    const offset = 15;
-    const tooltipWidth =
-        tooltip.offsetWidth;
-    const tooltipHeight =
-        tooltip.offsetHeight;
-    let left =
-        event.clientX + offset;
-    let top =
-        event.clientY + offset;
+function hideTooltip() {
+    clearTimeout(closeTimer);
+    activeCell = null;
+    pointerInCell = false;
+    requestId++;
+    tooltip.style.display = "none";
+}
 
-    // Not enough room on the right
-    if (
-        left + tooltipWidth
-        > window.innerWidth
-    ) {
-        left =
-            event.clientX
-            - tooltipWidth
-            - offset;
-    }
+function scheduleTooltipClose() {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(hideTooltip, 250);
+}
 
-    // Not enough room underneath
-    if (
-        top + tooltipHeight
-        > window.innerHeight
-    ) {
-        top =
-            event.clientY
-            - tooltipHeight
-            - offset;
-    }
+function positionTooltip(cell) {
+    const margin = 8;
+    const rect = cell.getBoundingClientRect();
+    const viewportHeight = window.innerHeight;
+    const maxHeight = Math.max(0, viewportHeight - 2 * margin);
+    const spaceBelow = Math.max(0, viewportHeight - margin - rect.bottom);
+    const spaceAbove = Math.max(0, rect.top - margin);
+    const openBelow = spaceBelow >= spaceAbove;
+    const availableSpace = openBelow ? spaceBelow : spaceAbove;
 
-    tooltip.style.left =
-        `${left}px`;
+    // Keep the popup beside the cell when there is enough room to scroll it.
+    tooltip.style.maxHeight =
+        `${availableSpace >= 60 ? Math.min(maxHeight, availableSpace) : maxHeight}px`;
 
-    tooltip.style.top =
-        `${top}px`;
+    const left = Math.max(
+        margin,
+        Math.min(rect.left, window.innerWidth - margin - tooltip.offsetWidth)
+    );
+    const preferredTop = openBelow
+        ? rect.bottom
+        : rect.top - tooltip.offsetHeight;
+    const top = Math.max(
+        margin,
+        Math.min(preferredTop, viewportHeight - margin - tooltip.offsetHeight)
+    );
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
 }
 
 document.querySelectorAll(
@@ -288,7 +295,15 @@ document.querySelectorAll(
 
     cell.addEventListener(
         "mouseenter",
-        async event => {
+        async () => {
+            clearTimeout(closeTimer);
+            pointerInCell = true;
+            if (activeCell === cell && tooltip.style.display === "block") {
+                return;
+            }
+            activeCell = cell;
+            tooltip.style.display = "none";
+            const currentRequest = ++requestId;
             const sampleId =
                 cell.dataset.sampleId;
             const testType =
@@ -318,8 +333,12 @@ document.querySelectorAll(
                 );
 
                 data = await response.json();
-                detailCache[cacheKey] = data;
             }
+
+            if (currentRequest !== requestId || activeCell !== cell || !pointerInCell) {
+                return;
+            }
+            detailCache[cacheKey] = data;
 
             let html = "";
 
@@ -394,24 +413,41 @@ document.querySelectorAll(
             tooltip.innerHTML = html;
             tooltip.style.display =
                 "block";
-            positionTooltip(event);
-        }
-    );
-
-    cell.addEventListener(
-        "mousemove",
-        event => {
-           positionTooltip(event);
+            positionTooltip(cell);
         }
     );
 
     cell.addEventListener(
         "mouseleave",
         () => {
-            tooltip.style.display =
-                "none";
+            if (activeCell === cell) {
+                pointerInCell = false;
+                scheduleTooltipClose();
+            }
         }
     );
 });
+
+tooltip.addEventListener("mouseenter", () => {
+    clearTimeout(closeTimer);
+});
+
+tooltip.addEventListener("mouseleave", () => {
+    if (!pointerInCell) {
+        scheduleTooltipClose();
+    }
+});
+
+window.addEventListener("resize", () => {
+    if (activeCell && tooltip.style.display === "block") {
+        positionTooltip(activeCell);
+    }
+});
+
+window.addEventListener("scroll", event => {
+    if (event.target !== tooltip) {
+        hideTooltip();
+    }
+}, true);
 </script>
 {% endblock %}
