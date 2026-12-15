@@ -29,6 +29,10 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
+        self.assertRegex(
+            response.get_data(as_text=True),
+            r'id="releaseNotesButton"[^>]*>\s*v0\.10\.5\s*</button>'
+        )
         self.assertIn(b"v0.10.4", response.data)
         self.assertIn(b"v0.10.3", response.data)
         self.assertIn(b"v0.10.2", response.data)
@@ -36,9 +40,12 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"v0.10.0", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
-            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.4',
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.5',
             response.data
         )
+        self.assertIn(b"Product Overview batches are ordered by production date", response.data)
+        self.assertIn(b"Product Overview result details stay within the screen", response.data)
+        self.assertIn(b"<h2>Release notes \xe2\x80\x94 v0.10.4</h2>", response.data)
         self.assertIn(
             b"Curability task list is now ordered by action",
             response.data

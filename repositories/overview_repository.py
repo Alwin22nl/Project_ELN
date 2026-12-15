@@ -192,7 +192,7 @@ class OverviewRepository:
                     density.density_product,
                     adhesion.sample_id,
                     epdm_adhesion.sample_id
-                ORDER BY samples.sample_id
+                ORDER BY samples.prod_date, samples.sample_id
                 """
 
             cursor.execute(query, tuple(query_args))
