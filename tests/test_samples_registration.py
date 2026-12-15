@@ -10,6 +10,14 @@ from tests.auth_test_helpers import mock_active_user_access
 
 
 class SampleRegistrationTests(unittest.TestCase):
+    def setUp(self):
+        draft_patch = patch(
+            "routes.samples.service.get_mix_draft",
+            return_value={"revision": 0, "draft_data": {}},
+        )
+        draft_patch.start()
+        self.addCleanup(draft_patch.stop)
+
     def test_registration_rejects_missing_or_invalid_product(self):
         for product_id in ("", "not-a-number", "0", "999"):
             with self.subTest(product_id=product_id):
@@ -420,6 +428,7 @@ class SampleRegistrationTests(unittest.TestCase):
                 "/mix_batches?product_id=12",
                 data={
                     "batch_nr": "2026-17-01",
+                    "draft_revision": "0",
                     "product_id": "12",
                     "mix_date": "2026-12-01",
                     "initial_weight_kg": "250",

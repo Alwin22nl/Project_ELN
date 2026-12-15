@@ -67,6 +67,9 @@ class MixWeightCalculatorTests(unittest.TestCase):
             "routes.samples.service.get_recent_mix_batches",
             return_value=[],
         ), patch(
+            "routes.samples.service.get_mix_draft",
+            return_value={"revision": 0, "draft_data": {}},
+        ), patch(
             "routes.samples.service.register_mix_batch",
             return_value="Een ander veld is ongeldig.",
         ):
@@ -77,6 +80,7 @@ class MixWeightCalculatorTests(unittest.TestCase):
             response = client.post("/mix_batches", data={
                 "initial_weight_kg": "1844",
                 "initial_weight_expression": "=860+956+28",
+                "draft_revision": "0",
             })
 
         html = response.get_data(as_text=True)

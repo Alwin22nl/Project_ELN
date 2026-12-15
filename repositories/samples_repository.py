@@ -1,8 +1,60 @@
+import json
+
 from database import get_connection, get_dict_cursor
 from models.mix_batch import MixBatch
 from models.samples import Samples
 
+class MixDraftConflict(Exception):
+    pass
+
+
 class SampleRepository:
+    def get_mix_draft(self):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """
+                SELECT revision, draft_data
+                FROM karl_fischer_draft
+                WHERE singleton_id = 1
+                """
+            )
+            draft = cursor.fetchone()
+            if draft is None:
+                raise RuntimeError("Het Karl-Fischer concept ontbreekt in de database.")
+            return draft
+        finally:
+            cursor.close()
+            connection.close()
+
+    def save_mix_draft(self, revision, draft_data):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """
+                UPDATE karl_fischer_draft
+                SET draft_data = %s::jsonb,
+                    revision = revision + 1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE singleton_id = 1 AND revision = %s
+                RETURNING revision
+                """,
+                (json.dumps(draft_data), revision)
+            )
+            saved = cursor.fetchone()
+            if saved is None:
+                raise MixDraftConflict()
+            connection.commit()
+            return saved["revision"]
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
     def batch_exists(self, batch_nr):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
@@ -45,11 +97,26 @@ class SampleRepository:
             cursor.close()
             connection.close()
 
-    def add_mix_batch(self, mix_batch: MixBatch):
+    def add_mix_batch(self, mix_batch: MixBatch, draft_revision=None):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
+            if draft_revision is not None:
+                cursor.execute(
+                    """
+                    UPDATE karl_fischer_draft
+                    SET draft_data = '{}'::jsonb,
+                        revision = revision + 1,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE singleton_id = 1 AND revision = %s
+                    RETURNING revision
+                    """,
+                    (draft_revision,)
+                )
+                if cursor.fetchone() is None:
+                    raise MixDraftConflict()
+
             cursor.execute(
                 """
                 INSERT INTO mix_batches (

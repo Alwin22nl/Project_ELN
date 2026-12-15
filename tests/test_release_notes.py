@@ -35,6 +35,7 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertIn(b"dedicated Karl-Fischer page", response.data)
         self.assertIn(b"Initial weight accepts addition expressions", response.data)
+        self.assertIn(b"Karl-Fischer registration automatically saves a shared draft", response.data)
         self.assertIn(b"VTMO to add is calculated", response.data)
         self.assertIn(b"rounded to the nearest 0.5 kg", response.data)
         self.assertNotIn(b"0.0000054815", response.data)

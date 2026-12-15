@@ -6,12 +6,14 @@ from flask import(
     url_for,
     session,
     jsonify,
-    flash
+    flash,
+    current_app
 )
+from psycopg2 import Error as DatabaseError
 
 from helper import permission_required
 
-from repositories.samples_repository import SampleRepository
+from repositories.samples_repository import MixDraftConflict, SampleRepository
 from services.samples_service import SamplesService
 
 sample_bp = Blueprint(
@@ -57,7 +59,6 @@ def sample():
 @sample_bp.route("/mix_batches", methods=["GET", "POST"])
 @permission_required("karl_fischer.manage")
 def mix_batches():
-    mix_form_data = {}
     products = service.get_products()
     raw_product_id = request.args.get("product_id", "").strip()
     selected_product_id = None
@@ -79,11 +80,30 @@ def mix_batches():
             flash("Selecteer een geldig product.", "error")
             return redirect(url_for(".mix_batches"))
 
+    draft = service.get_mix_draft()
+    mix_form_data = draft["draft_data"]
+    draft_revision = draft["revision"]
+    draft_conflict = False
+
     if request.method == "POST":
-        error = service.register_mix_batch(request.form)
+        mix_form_data = request.form
+        draft_revision = request.form.get("draft_revision", "")
+        try:
+            service.parse_mix_draft_revision(draft_revision)
+            error = service.register_mix_batch(request.form)
+        except MixDraftConflict:
+            error = (
+                "Het concept is door iemand anders gewijzigd. Kopieer uw invoer "
+                "en open de pagina opnieuw."
+            )
+            draft_conflict = True
+        except ValueError as exc:
+            error = str(exc)
+        except DatabaseError:
+            current_app.logger.exception("Karl-Fischer registratie mislukt")
+            error = "Opslaan is mislukt. Uw concept is niet verwijderd."
         if error:
             flash(error, "error")
-            mix_form_data = request.form
         else:
             flash("Masterbatch met succes aangemaakt.", "success")
             return redirect(
@@ -99,7 +119,27 @@ def mix_batches():
         mix_batches=service.get_recent_mix_batches(selected_product_id),
         selected_product_id=selected_product_id,
         mix_form_data=mix_form_data,
+        draft_revision=draft_revision,
+        draft_conflict=draft_conflict,
     )
+
+
+@sample_bp.route("/mix_batches/draft", methods=["POST"])
+@permission_required("karl_fischer.manage")
+def save_mix_batch_draft():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(error="De conceptgegevens zijn ongeldig."), 400
+    try:
+        revision = service.save_mix_draft(payload.get("revision"), payload.get("data"))
+    except MixDraftConflict:
+        return jsonify(error="Het concept is door iemand anders gewijzigd."), 409
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    except DatabaseError:
+        current_app.logger.exception("Karl-Fischer concept opslaan mislukt")
+        return jsonify(error="Concept opslaan is mislukt."), 500
+    return jsonify(revision=str(revision))
 
 @sample_bp.route("/sample/append_remark", methods=["POST"])
 @permission_required("batches.manage")

@@ -14,9 +14,23 @@ Karl-Fischer
             in het laboratorium via de batchpagina aangemaakt.
         </p>
         <form
+            id="mix-batch-form"
             action="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
             method="POST"
+            data-draft-url="{{ url_for('sample.save_mix_batch_draft') }}"
+            data-draft-conflict="{{ 'true' if draft_conflict else 'false' }}"
         >
+            <input type="hidden" name="draft_revision" value="{{ draft_revision }}">
+            <p id="mix-draft-status" role="status" aria-live="polite">
+                {% if draft_conflict %}Het concept is door iemand anders gewijzigd.{% endif %}
+            </p>
+            <a href="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
+               id="mix-draft-reload" {% if not draft_conflict %}hidden{% endif %}>
+                Pagina opnieuw laden
+            </a>
+            <noscript>
+                Automatisch opslaan van het concept vereist JavaScript.
+            </noscript>
             <label for="mix-batch-number">Mix-batchnummer</label>
             <input
                 id="mix-batch-number"
@@ -29,17 +43,25 @@ Karl-Fischer
 
             <label for="mix-product">Product</label>
             <select id="mix-product" name="product_id" required>
+                {% set product_match = namespace(found=false) %}
                 <option
                     value=""
-                    disabled
                     {% if not mix_form_data.get('product_id') %}selected{% endif %}
                 >Selecteer product...</option>
                 {% for product in products %}
+                {% if mix_form_data.get('product_id') == product.product_id|string %}
+                    {% set product_match.found = true %}
+                {% endif %}
                 <option
                     value="{{ product.product_id }}"
                     {% if mix_form_data.get('product_id') == product.product_id|string %}selected{% endif %}
                 >{{ product.product_name }}</option>
                 {% endfor %}
+                {% if mix_form_data.get('product_id') and not product_match.found %}
+                <option value="{{ mix_form_data.get('product_id') }}" data-stale="true" selected>
+                    Product {{ mix_form_data.get('product_id') }} (niet meer beschikbaar)
+                </option>
+                {% endif %}
             </select>
 
             <label for="mix-date">Mixdatum</label>
@@ -190,7 +212,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const weightError = document.getElementById("initial-weight-error");
     const moistureInput = document.getElementById("moisture-ppm");
     const vtmoOutput = document.getElementById("vtmo-amount");
-    const productFilter = document.getElementById("mix-product-filter");
     const mixForm = weightInput.form;
     let weightExpression = weightExpressionInput.value || weightInput.value;
     let weightDirty = false;
@@ -259,10 +280,6 @@ document.addEventListener("DOMContentLoaded", function () {
         return true;
     }
 
-    productFilter.addEventListener("change", function () {
-        productFilter.form.submit();
-    });
-
     function updateCalculation() {
         const weight = Number(weightInput.value);
         const moisture = Number(moistureInput.value);
@@ -308,4 +325,5 @@ document.addEventListener("DOMContentLoaded", function () {
     updateCalculation();
 });
 </script>
+<script src="{{ url_for('static', filename='js/mix_batch_draft.js') }}"></script>
 {% endblock %}

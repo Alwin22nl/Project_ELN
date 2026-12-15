@@ -4,8 +4,48 @@ from models.mix_batch import MixBatch
 from models.samples import Samples
 
 class SamplesService:
+    MIX_DRAFT_FIELDS = frozenset({
+        "batch_nr", "product_id", "mix_date", "initial_weight_kg",
+        "initial_weight_expression", "initial_vtmo_kg", "moisture_ppm", "remark",
+    })
+
     def __init__(self, repository):
         self.repository = repository
+
+    @staticmethod
+    def parse_mix_draft_revision(value):
+        if isinstance(value, bool) or not isinstance(value, (int, str)):
+            raise ValueError("Het concept is ongeldig. Open de pagina opnieuw.")
+        if isinstance(value, str) and not value.isascii():
+            raise ValueError("Het concept is ongeldig. Open de pagina opnieuw.")
+        if isinstance(value, str) and not value.isdigit():
+            raise ValueError("Het concept is ongeldig. Open de pagina opnieuw.")
+        revision = int(value)
+        if revision < 0 or revision >= 9223372036854775807:
+            raise ValueError("Het concept is ongeldig. Open de pagina opnieuw.")
+        return revision
+
+    def get_mix_draft(self):
+        return self.repository.get_mix_draft()
+
+    def save_mix_draft(self, revision, data):
+        revision = self.parse_mix_draft_revision(revision)
+        if (
+            not isinstance(data, dict)
+            or set(data) != self.MIX_DRAFT_FIELDS
+            or any(not isinstance(value, str) for value in data.values())
+        ):
+            raise ValueError("De conceptgegevens zijn ongeldig.")
+
+        other_fields_empty = all(
+            not data[field].strip()
+            for field in self.MIX_DRAFT_FIELDS
+            if field != "initial_vtmo_kg"
+        )
+        if other_fields_empty and data["initial_vtmo_kg"].strip() in {"", "0"}:
+            data = {}
+
+        return self.repository.save_mix_draft(revision, data)
 
     def register_sample(self, form):
         batch_nr = form.get("batch_nr", "").strip()
@@ -163,7 +203,13 @@ class SamplesService:
             total_vtmo_kg=initial_vtmo_kg + vtmo_kg,
             new_total_weight_kg=initial_weight_kg + vtmo_kg,
         )
-        self.repository.add_mix_batch(mix_batch)
+        draft_revision = form.get("draft_revision")
+        if draft_revision is None:
+            self.repository.add_mix_batch(mix_batch)
+        else:
+            self.repository.add_mix_batch(
+                mix_batch, draft_revision=self.parse_mix_draft_revision(draft_revision)
+            )
 
         return None
 
