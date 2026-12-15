@@ -54,13 +54,22 @@ Karl-Fischer
             <label for="initial-weight">Begingewicht (kg)</label>
             <input
                 id="initial-weight"
-                type="number"
+                type="text"
                 name="initial_weight_kg"
-                min="0"
-                step="any"
                 value="{{ mix_form_data.get('initial_weight_kg', '') }}"
+                aria-describedby="initial-weight-help initial-weight-error"
                 required
             >
+            <input
+                id="initial-weight-expression"
+                type="hidden"
+                name="initial_weight_expression"
+                value="{{ mix_form_data.get('initial_weight_expression', '') }}"
+            >
+            <small id="initial-weight-help" class="form-help">
+                Voer een gewicht of optelsom in, bijvoorbeeld =860+956+28.
+            </small>
+            <small id="initial-weight-error" class="form-help" role="alert"></small>
 
             <label for="initial-vtmo">Initiële VTMO (kg)</label>
             <input
@@ -177,9 +186,78 @@ Karl-Fischer
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const weightInput = document.getElementById("initial-weight");
+    const weightExpressionInput = document.getElementById("initial-weight-expression");
+    const weightError = document.getElementById("initial-weight-error");
     const moistureInput = document.getElementById("moisture-ppm");
     const vtmoOutput = document.getElementById("vtmo-amount");
     const productFilter = document.getElementById("mix-product-filter");
+    const mixForm = weightInput.form;
+    let weightExpression = weightExpressionInput.value || weightInput.value;
+    let weightDirty = false;
+
+    function calculateWeight(expression) {
+        const text = expression.trim();
+        const plainNumber = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
+        if (plainNumber.test(text)) {
+            const value = text.replace(",", ".");
+            const numericValue = Number(value);
+            return Number.isFinite(numericValue) && numericValue > 0 ? value : null;
+        }
+
+        const terms = text.replace(/^=\s*/, "").split("+").map(term => term.trim());
+        const decimalNumber = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+        if (!terms.every(term => decimalNumber.test(term))) {
+            return null;
+        }
+
+        const parts = terms.map(term => {
+            const [whole, fraction = ""] = term.replace(",", ".").split(".");
+            return {whole: whole || "0", fraction};
+        });
+        const scale = parts.reduce(
+            (maximum, part) => Math.max(maximum, part.fraction.length),
+            0
+        );
+        const total = parts.reduce(
+            (sum, part) => sum + BigInt(part.whole + part.fraction.padEnd(scale, "0")),
+            0n
+        );
+        let digits = total.toString().padStart(scale + 1, "0");
+        if (scale > 0) {
+            digits = `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+                .replace(/\.?0+$/, "");
+        }
+        const numericValue = Number(digits);
+        return Number.isFinite(numericValue) && numericValue > 0 ? digits : null;
+    }
+
+    function setWeightValidity(value, showError) {
+        const error = value === null
+            ? "Vul een geldig positief gewicht of een geldige optelsom in."
+            : "";
+        weightInput.setCustomValidity(error);
+        weightError.textContent = showError ? error : "";
+        if (showError && error) {
+            weightInput.setAttribute("aria-invalid", "true");
+        } else {
+            weightInput.removeAttribute("aria-invalid");
+        }
+    }
+
+    function confirmWeight() {
+        const value = calculateWeight(weightExpression);
+        setWeightValidity(value, true);
+        if (value === null) {
+            weightDirty = true;
+            updateCalculation();
+            return false;
+        }
+        weightInput.value = value;
+        weightExpressionInput.value = weightExpression;
+        weightDirty = false;
+        updateCalculation();
+        return true;
+    }
 
     productFilter.addEventListener("change", function () {
         productFilter.form.submit();
@@ -189,7 +267,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const weight = Number(weightInput.value);
         const moisture = Number(moistureInput.value);
         if (
-            !weightInput.value
+            weightDirty
+            || !weightInput.value
             || !moistureInput.value
             || !Number.isFinite(weight)
             || !Number.isFinite(moisture)
@@ -205,8 +284,27 @@ document.addEventListener("DOMContentLoaded", function () {
         vtmoOutput.textContent = vtmo.toFixed(1);
     }
 
-    weightInput.addEventListener("input", updateCalculation);
+    weightInput.addEventListener("focus", function () {
+        weightInput.value = weightExpression;
+    });
+    weightInput.addEventListener("input", function () {
+        weightExpression = weightInput.value;
+        weightExpressionInput.value = weightExpression;
+        weightDirty = true;
+        setWeightValidity(calculateWeight(weightExpression), false);
+        updateCalculation();
+    });
+    weightInput.addEventListener("blur", confirmWeight);
+    mixForm.addEventListener("submit", function (event) {
+        if (!confirmWeight()) {
+            event.preventDefault();
+            weightInput.reportValidity();
+        }
+    });
     moistureInput.addEventListener("input", updateCalculation);
+    if (weightInput.value) {
+        confirmWeight();
+    }
     updateCalculation();
 });
 </script>
