@@ -38,6 +38,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"rounded to the nearest 0.5 kg", response.data)
         self.assertNotIn(b"0.0000054815", response.data)
         self.assertIn(b"linked test batches", response.data)
+        self.assertIn(b"Batch search shows mix-batch moisture and remarks", response.data)
         self.assertIn(b"up to the latest", response.data)
         self.assertIn(b"200 matching batches", response.data)
         self.assertIn(b"without appearing in the registration form", response.data)

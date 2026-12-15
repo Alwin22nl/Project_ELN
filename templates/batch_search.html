@@ -34,6 +34,20 @@ Zettex ELN
     {{ batch.product_name }}
 </p>
 
+{% if batch.mix_batch %}
+<h2>Mix-batch</h2>
+<p>
+    <strong>Vochtgehalte:</strong>
+    {{ batch.mix_batch.moisture_ppm }} ppm
+</p>
+{% if batch.mix_batch.remark %}
+<p>
+    <strong>Mix-batch opmerking:</strong>
+    <span style="white-space: pre-line;">{{ batch.mix_batch.remark }}</span>
+</p>
+{% endif %}
+{% endif %}
+
 {% if batches %}
 <p>
     <strong>Samples meegenomen in berekening:</strong>

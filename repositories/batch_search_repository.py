@@ -3,13 +3,52 @@ from database import get_connection, get_dict_cursor
 
 class BatchSearchRepository:
 
-    def get_batch_group(self, batch_nr):
+    def get_mix_batches(self, batch_nr):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
 
         try:
             cursor.execute(
                 """
+                SELECT
+                    mix_batches.mix_batch_id,
+                    mix_batches.batch_nr,
+                    mix_batches.mix_date,
+                    mix_batches.product_id,
+                    mix_batches.moisture_ppm,
+                    mix_batches.remark,
+                    products.product_name
+                FROM mix_batches
+                JOIN products
+                    ON products.product_id = mix_batches.product_id
+                WHERE LOWER(mix_batches.batch_nr) = LOWER(%s)
+                LIMIT 2
+                """,
+                (batch_nr,)
+            )
+            return cursor.fetchall()
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    def get_batch_group(self, batch_nr, mix_batch_id=None):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+
+        if mix_batch_id is None:
+            condition = """
+                samples.batch_nr ILIKE %s
+                OR samples.batch_nr ILIKE %s
+            """
+            parameters = (batch_nr, f"{batch_nr} %")
+        else:
+            condition = "samples.mix_batch_id = %s"
+            parameters = (mix_batch_id,)
+
+        try:
+            cursor.execute(
+                f"""
                 SELECT
                     samples.sample_id,
                     samples.batch_nr,
@@ -21,16 +60,12 @@ class BatchSearchRepository:
                 JOIN products
                 ON products.product_id = samples.product_id
                 WHERE
-                    samples.batch_nr ILIKE %s
-                    OR samples.batch_nr ILIKE %s
+                    {condition}
                 ORDER BY
                     samples.prod_date,
                     samples.sample_id
                 """,
-                (
-                    batch_nr,
-                    f"{batch_nr} %"
-                )
+                parameters
             )
 
             return cursor.fetchall()
