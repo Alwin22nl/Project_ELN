@@ -52,7 +52,47 @@ class MixWeightCalculatorTests(unittest.TestCase):
         self.assertIsNone(error)
         saved = repository.add_mix_batch.call_args.args[0]
         self.assertEqual(saved.initial_weight_kg, Decimal("0.3"))
+        self.assertEqual(saved.initial_weight_expression, "=0,1+0.2")
         self.assertEqual(saved.new_total_weight_kg, Decimal("0.3"))
+
+    def test_expression_is_validated_against_the_registered_total(self):
+        examples = (
+            ("=860+956+28", "1844", True),
+            (" = 0,1 + 0.2 ", "0.3", True),
+            ("0.10000000000000000000000000001+0.2", "0.30000000000000000000000000001", True),
+            ("1e3", "1000", True),
+            ("2,5", "2.5", True),
+            ("=860+956+28", "1845", False),
+            ("=1+", "1", False),
+            ("1e3+2", "1002", False),
+            ("1-2", "1", False),
+            ("=0+0", "1", False),
+            ("1e-400", "1e-400", False),
+        )
+        for expression, weight, valid in examples:
+            with self.subTest(expression=expression):
+                repository = Mock()
+                repository.product_exists.return_value = True
+                repository.mix_batch_exists.return_value = False
+                form = {
+                    "batch_nr": "MIX-1",
+                    "mix_date": "2026-12-01",
+                    "product_id": "12",
+                    "initial_weight_kg": weight,
+                    "initial_weight_expression": expression,
+                    "initial_vtmo_kg": "0",
+                    "moisture_ppm": "2300",
+                }
+                error = SamplesService(repository).register_mix_batch(form)
+                if valid:
+                    self.assertIsNone(error)
+                    self.assertEqual(
+                        repository.add_mix_batch.call_args.args[0].initial_weight_expression,
+                        expression,
+                    )
+                else:
+                    self.assertIsNotNone(error)
+                    repository.add_mix_batch.assert_not_called()
 
     def test_validation_error_preserves_numeric_weight_and_expression(self):
         import app as app_module

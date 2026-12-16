@@ -39,7 +39,8 @@ class BatchSearchRepositoryTests(unittest.TestCase):
             CREATE TABLE products (product_id INTEGER, product_name TEXT);
             CREATE TABLE mix_batches (
                 mix_batch_id INTEGER, batch_nr TEXT, mix_date TEXT,
-                product_id INTEGER, moisture_ppm NUMERIC, remark TEXT
+                product_id INTEGER, moisture_ppm NUMERIC, remark TEXT,
+                initial_weight_kg NUMERIC, initial_weight_expression TEXT
             );
             CREATE TABLE samples (
                 sample_id INTEGER, batch_nr TEXT, prod_date TEXT,
@@ -52,8 +53,8 @@ class BatchSearchRepositoryTests(unittest.TestCase):
             INSERT INTO products VALUES (1, 'Product A');
             INSERT INTO product_test_requirements VALUES (1, 2);
             INSERT INTO mix_batches VALUES
-                (1, 'LOT', '2026-01-01', 1, 0, 'Mix remark'),
-                (2, 'LOT%', '2026-01-01', 1, 50, NULL);
+                (1, 'LOT', '2026-01-01', 1, 0, 'Mix remark', 1844, '=860+956+28'),
+                (2, 'LOT%', '2026-01-01', 1, 50, NULL, 42, NULL);
             INSERT INTO samples VALUES
                 (1, 'LOT A', '2026-01-01', 1, NULL, NULL),
                 (2, 'OTHER', '2026-01-02', 1, 'Sample remark', 1),
@@ -83,13 +84,15 @@ class BatchSearchRepositoryTests(unittest.TestCase):
         matches = self.repository.get_mix_batches("lot")
         self.assertEqual([row["mix_batch_id"] for row in matches], [1])
         self.assertEqual(matches[0]["moisture_ppm"], 0)
+        self.assertEqual(matches[0]["initial_weight_kg"], 1844)
+        self.assertEqual(matches[0]["initial_weight_expression"], "=860+956+28")
         self.assertEqual(
             [row["mix_batch_id"] for row in self.repository.get_mix_batches("LOT%")],
             [2],
         )
 
         self.database.execute(
-            "INSERT INTO mix_batches VALUES (3, 'lot', '2026-01-01', 1, 20, NULL)"
+            "INSERT INTO mix_batches VALUES (3, 'lot', '2026-01-01', 1, 20, NULL, 10, NULL)"
         )
         self.assertEqual(len(self.repository.get_mix_batches("LOT")), 2)
 
@@ -112,7 +115,7 @@ class BatchSearchRepositoryTests(unittest.TestCase):
         self.assertEqual(remarks[0]["remark"], "Sample remark")
 
 
-def mix_batch(remark="Mix remark", moisture=Decimal("1250")):
+def mix_batch(remark="Mix remark", moisture=Decimal("1250"), expression="=860+956+28"):
     return {
         "mix_batch_id": 41,
         "batch_nr": "LOT",
@@ -120,6 +123,8 @@ def mix_batch(remark="Mix remark", moisture=Decimal("1250")):
         "product_id": 1,
         "product_name": "Product A",
         "moisture_ppm": moisture,
+        "initial_weight_kg": Decimal("1844"),
+        "initial_weight_expression": expression,
         "remark": remark,
     }
 
@@ -234,20 +239,33 @@ class BatchSearchMixPageTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("0 ppm", html)
+        self.assertIn("=860+956+28", html)
+        self.assertIn("1844 kg", html)
         self.assertIn("First line", html)
         self.assertIn("&lt;script&gt;bad&lt;/script&gt;", html)
         self.assertIn("Geen testresultaten gevonden.", html)
 
     def test_optional_mix_remark_is_hidden_and_sample_remark_is_preserved(self):
         repository = Mock()
-        repository.get_mix_batches.return_value = [mix_batch(remark=None)]
+        repository.get_mix_batches.return_value = [mix_batch(remark=None, expression=None)]
         repository.get_batch_group.return_value = [sample(1, "LOT A", "Sample remark")]
         repository.get_required_tests.return_value = []
 
         html = self.post_search(repository).get_data(as_text=True)
         self.assertIn("1250 ppm", html)
+        self.assertIn("1844 kg", html)
+        self.assertIn("Niet beschikbaar", html)
         self.assertNotIn("Mix-batch opmerking:", html)
         self.assertIn("Sample remark", html)
+
+    def test_expression_is_escaped_in_search_results(self):
+        repository = Mock()
+        repository.get_mix_batches.return_value = [mix_batch(expression="<script>bad</script>")]
+        repository.get_batch_group.return_value = []
+
+        html = self.post_search(repository).get_data(as_text=True)
+        self.assertIn("&lt;script&gt;bad&lt;/script&gt;", html)
+        self.assertNotIn("<script>bad</script>", html)
 
     def test_legacy_search_and_ambiguous_mix_error(self):
         repository = Mock()

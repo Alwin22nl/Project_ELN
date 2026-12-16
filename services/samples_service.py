@@ -1,7 +1,35 @@
 from datetime import date, timedelta, datetime
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+import math
+import re
 from models.mix_batch import MixBatch
 from models.samples import Samples
+
+
+def parse_initial_weight_expression(expression):
+    text = expression.strip()
+    plain_number = r"(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:e[+-]?[0-9]+)?"
+    decimal_number = r"(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)"
+
+    try:
+        if re.fullmatch(plain_number, text, re.IGNORECASE):
+            total = Decimal(text.replace(",", "."))
+        else:
+            terms = re.sub(r"^=\s*", "", text).split("+")
+            terms = [term.strip() for term in terms]
+            if not all(re.fullmatch(decimal_number, term) for term in terms):
+                raise ValueError
+            with localcontext() as context:
+                context.prec = len(text) + 1
+                total = sum((Decimal(term.replace(",", ".")) for term in terms), Decimal(0))
+
+        numeric_total = float(total)
+        if not math.isfinite(numeric_total) or numeric_total <= 0:
+            raise ValueError
+        return total
+    except (InvalidOperation, OverflowError, ValueError):
+        raise ValueError("Vul een geldige berekening voor het begingewicht in.") from None
+
 
 class SamplesService:
     MIX_DRAFT_FIELDS = frozenset({
@@ -173,6 +201,14 @@ class SamplesService:
 
         if not initial_weight_kg.is_finite() or initial_weight_kg <= 0:
             return "De beginmassa moet groter zijn dan 0 kg."
+        initial_weight_expression = form.get("initial_weight_expression", "")
+        if initial_weight_expression:
+            try:
+                calculated_weight = parse_initial_weight_expression(initial_weight_expression)
+            except ValueError as exc:
+                return str(exc)
+            if calculated_weight != initial_weight_kg:
+                return "De berekening komt niet overeen met het begingewicht."
         if not initial_vtmo_kg.is_finite() or initial_vtmo_kg < 0:
             return "De initiële VTMO mag niet negatief zijn."
         if not moisture_ppm.is_finite() or moisture_ppm < 0:
@@ -196,6 +232,7 @@ class SamplesService:
             mix_date=mix_date,
             product_id=product_id,
             initial_weight_kg=initial_weight_kg,
+            initial_weight_expression=initial_weight_expression or None,
             initial_vtmo_kg=initial_vtmo_kg,
             moisture_ppm=moisture_ppm,
             remark=form.get("remark", "").strip(),

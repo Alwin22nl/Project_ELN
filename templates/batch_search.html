@@ -37,6 +37,14 @@ Zettex ELN
 {% if batch.mix_batch %}
 <h2>Mix-batch</h2>
 <p>
+    <strong>Begingewicht:</strong>
+    {{ batch.mix_batch.initial_weight_kg }} kg
+</p>
+<p>
+    <strong>Berekening begingewicht:</strong>
+    <span style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ batch.mix_batch.initial_weight_expression or "Niet beschikbaar" }}</span>
+</p>
+<p>
     <strong>Vochtgehalte:</strong>
     {{ batch.mix_batch.moisture_ppm }} ppm
 </p>

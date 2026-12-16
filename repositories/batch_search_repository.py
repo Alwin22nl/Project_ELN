@@ -15,6 +15,8 @@ class BatchSearchRepository:
                     mix_batches.batch_nr,
                     mix_batches.mix_date,
                     mix_batches.product_id,
+                    mix_batches.initial_weight_kg,
+                    mix_batches.initial_weight_expression,
                     mix_batches.moisture_ppm,
                     mix_batches.remark,
                     products.product_name

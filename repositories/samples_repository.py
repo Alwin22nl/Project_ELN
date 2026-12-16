@@ -124,6 +124,7 @@ class SampleRepository:
                     mix_date,
                     product_id,
                     initial_weight_kg,
+                    initial_weight_expression,
                     initial_vtmo_kg,
                     moisture_ppm,
                     vtmo_kg,
@@ -131,13 +132,14 @@ class SampleRepository:
                     new_total_weight_kg,
                     remark
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     mix_batch.batch_nr,
                     mix_batch.mix_date,
                     mix_batch.product_id,
                     mix_batch.initial_weight_kg,
+                    mix_batch.initial_weight_expression,
                     mix_batch.initial_vtmo_kg,
                     mix_batch.moisture_ppm,
                     mix_batch.vtmo_kg,

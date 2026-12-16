@@ -16,3 +16,4 @@ class MixBatch:
     vtmo_kg: Optional[Decimal] = None
     total_vtmo_kg: Optional[Decimal] = None
     new_total_weight_kg: Optional[Decimal] = None
+    initial_weight_expression: Optional[str] = None

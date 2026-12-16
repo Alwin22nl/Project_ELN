@@ -103,7 +103,7 @@ class KarlFischerDraftRepositoryTests(unittest.TestCase):
                 INSERT INTO products VALUES (12);
                 CREATE TABLE mix_batches (
                     batch_nr TEXT UNIQUE, mix_date TEXT, product_id INTEGER,
-                    initial_weight_kg NUMERIC, initial_vtmo_kg NUMERIC,
+                    initial_weight_kg NUMERIC, initial_weight_expression TEXT, initial_vtmo_kg NUMERIC,
                     moisture_ppm NUMERIC, vtmo_kg NUMERIC, total_vtmo_kg NUMERIC,
                     new_total_weight_kg NUMERIC, remark TEXT
                 );
@@ -123,6 +123,23 @@ class KarlFischerDraftRepositoryTests(unittest.TestCase):
         self.addCleanup(cursor_patch.stop)
         self.repository = SampleRepository()
         self.service = SamplesService(self.repository)
+
+    def test_expression_migration_preserves_existing_rows(self):
+        migration = (
+            ROOT / "Database" / "migrations" / "019_mix_batch_weight_expression.sql"
+        ).read_text(encoding="utf-8").replace("public.", "")
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.executescript(
+                "CREATE TABLE mix_batches (initial_weight_kg NUMERIC NOT NULL);"
+                "INSERT INTO mix_batches VALUES (1844);"
+            )
+            connection.executescript(migration)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT initial_weight_kg, initial_weight_expression FROM mix_batches"
+                ).fetchone(),
+                (1844, None),
+            )
 
     def test_shared_save_clear_and_stale_requests(self):
         initial = self.service.get_mix_draft()
@@ -164,6 +181,7 @@ class KarlFischerDraftRepositoryTests(unittest.TestCase):
             "product_id": "12",
             "mix_date": "2026-12-01",
             "initial_weight_kg": "1844",
+            "initial_weight_expression": "=860+956+28",
             "initial_vtmo_kg": "0",
             "moisture_ppm": "2300",
             "remark": "",
@@ -174,7 +192,61 @@ class KarlFischerDraftRepositoryTests(unittest.TestCase):
         with self.assertRaises(MixDraftConflict):
             self.service.save_mix_draft(1, draft_data(batch_nr="LOT"))
         with closing(sqlite3.connect(self.database_path)) as connection:
-            self.assertEqual(connection.execute("SELECT COUNT(*) FROM mix_batches").fetchone()[0], 1)
+            self.assertEqual(
+                connection.execute(
+                    "SELECT initial_weight_kg, initial_weight_expression FROM mix_batches"
+                ).fetchone(),
+                (1844, "=860+956+28"),
+            )
+
+    def test_mismatched_expression_keeps_draft_and_does_not_register(self):
+        data = draft_data(batch_nr="LOT", initial_weight_expression="=1+2")
+        self.service.save_mix_draft(0, data)
+        error = self.service.register_mix_batch({
+            "batch_nr": "LOT",
+            "product_id": "12",
+            "mix_date": "2026-12-01",
+            "initial_weight_kg": "4",
+            "initial_weight_expression": "=1+2",
+            "initial_vtmo_kg": "0",
+            "moisture_ppm": "2300",
+            "draft_revision": "1",
+        })
+        self.assertIsNotNone(error)
+        self.assertEqual(self.service.get_mix_draft(), {"revision": 1, "draft_data": data})
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM mix_batches").fetchone()[0], 0)
+
+    def test_registration_route_preserves_expression_when_total_mismatches(self):
+        import app as app_module
+
+        data = draft_data(batch_nr="LOT", initial_weight_expression="=1+2")
+        self.service.save_mix_draft(0, data)
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role", return_value=PERMISSION_KEYS
+        ), patch("routes.samples.service", self.service), patch.object(
+            self.service, "get_products", return_value=[{"product_id": 12, "product_name": "Product"}]
+        ), patch.object(self.service, "get_recent_mix_batches", return_value=[]):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "QC"
+            response = client.post("/mix_batches", data={
+                "batch_nr": "LOT",
+                "product_id": "12",
+                "mix_date": "2026-12-01",
+                "initial_weight_kg": "4",
+                "initial_weight_expression": "=1+2",
+                "initial_vtmo_kg": "0",
+                "moisture_ppm": "2300",
+                "draft_revision": "1",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('name="initial_weight_expression"\n                value="=1+2"', html)
+        self.assertIn("De berekening komt niet overeen", html)
+        self.assertEqual(self.service.get_mix_draft(), {"revision": 1, "draft_data": data})
 
     def test_failed_registration_rolls_back_clear(self):
         revision = self.service.save_mix_draft(0, draft_data(batch_nr="LOT"))
