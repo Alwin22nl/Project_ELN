@@ -261,18 +261,6 @@ body {
     margin: 0;
 }
 
-.remove-row {
-    background: #c0392b;
-    color: white;
-    border: none;
-    padding: 6px 10px;
-    cursor: pointer;
-}
-
-.remove-row:hover {
-    background: #a93226;
-}
-
 #add-row {
     width: auto;
     margin-right: 10px;
@@ -1396,35 +1384,6 @@ body {
     border-radius: 5px;
 }
 
-.approve-button,
-.reject-button {
-    width: auto;
-    margin: 0;
-    padding: 7px 12px;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.approve-button {
-    background-color: #d4edda;
-    color: #155724;
-}
-
-.approve-button:hover {
-    background-color: #c3e6cb;
-}
-
-.reject-button {
-    background-color: #f8d7da;
-    color: #721c24;
-}
-
-.reject-button:hover {
-    background-color: #f5c6cb;
-}
-
 .review-comment-display {
     margin-top: 6px;
     font-size: 13px;
@@ -2315,10 +2274,6 @@ html[data-sidebar-theme="yellow"] .sidebar {
     color: #53657c;
 }
 
-.danger-button {
-    color: #8d2222;
-}
-
 .permissions-matrix {
     width: 100%;
     table-layout: fixed;
@@ -2680,18 +2635,51 @@ html[data-sidebar-theme="yellow"] .sidebar {
     resize: vertical;
 }
 
-.afterstorage-action-button {
-    width: auto !important;
-    margin: 8px 0 0 !important;
+.page button:is([type="submit"], :not([type]), .remove-row),
+.page .curability-selection-item button,
+.page a.btn-secondary {
+    width: auto;
+    margin: 8px 0 0;
     padding: 10px 16px;
     border: 0;
+    border-radius: 7px;
     color: white;
     background: linear-gradient(100deg, var(--app-button-start), var(--app-button-end));
     cursor: pointer;
 }
 
-.afterstorage-action-button:hover {
+.page button:is([type="submit"], :not([type]), .remove-row):enabled:hover,
+.page .curability-selection-item button:enabled:hover,
+.page a.btn-secondary:hover {
     background: var(--app-button-hover);
+}
+
+.page button:is([type="submit"], :not([type]), .remove-row):focus-visible,
+.page .curability-selection-item button:focus-visible,
+.page a.btn-secondary:focus-visible {
+    outline: 3px solid var(--app-focus);
+    outline-offset: 2px;
+}
+
+.page button:is([type="submit"], :not([type]), .remove-row):disabled,
+.page .curability-selection-item button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.page button.remove-row,
+.page .curability-selection-item button {
+    margin: 0;
+    padding: 6px 10px;
+}
+
+.page button.remove-row {
+    font-size: 1.15rem;
+    line-height: 1;
+}
+
+.limit-inline-form button[type="submit"] {
+    margin: 0;
 }
 
 .topbar-notifications .notification-panel {

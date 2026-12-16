@@ -48,15 +48,6 @@
     width: 100%;
 }
 
-.limits-page button {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 5px;
-    background: var(--app-button-end);
-    color: white;
-    cursor: pointer;
-}
-
 .limits-table-wrapper {
     overflow-x: auto;
 }
@@ -82,8 +73,4 @@
 
 .limit-inline-form input {
     width: 90px;
-}
-
-.limits-page .limit-deactivate-button {
-    background: #dc2626;
 }

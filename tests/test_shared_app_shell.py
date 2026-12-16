@@ -110,8 +110,20 @@ class SharedAppShellTests(unittest.TestCase):
   <div class="dashboard-card"><table><thead><tr><th>Heading</th></tr></thead></table></div>
   <div class="left-panel">Panel <input id="theme-input"></div>
   <a id="theme-link" href="#">Details</a>
-  <div class="limits-page"><button id="primary">Save</button>
-    <button class="limit-deactivate-button">Deactivate</button></div>
+  <div class="dashboard-card"><button type="submit" class="afterstorage-action-button">Place in oven</button></div>
+  <form class="login-container" method="post" action="/login"><button type="submit" id="login">Login</button></form>
+  <form class="limits-page" method="post" action="/limit">
+    <button type="submit" id="primary">Save</button>
+    <button type="submit" class="limit-deactivate-button">Deactivate</button>
+    <button type="submit" disabled id="disabled">Disabled</button>
+  </form>
+  <button type="submit" class="btn" id="filter">Filter</button>
+  <a href="/overview" class="btn btn-secondary">Wissen</a>
+  <button type="submit" class="reject-button">Reject</button>
+  <button type="submit" class="danger-button">Delete role</button>
+  <button type="button" id="start-timer">Start timer</button>
+  <button type="button" data-select-all="batches">Select all</button>
+  <template id="row-template"><button type="button" class="remove-row">Remove</button></template>
   <div class="result-tooltip">Results</div>
   <span class="user-active">Active</span>
   <span class="limit-status">Exceeded</span>
@@ -127,6 +139,14 @@ window.addEventListener("load", async () => {
     const check = (condition, message) => { if (!condition) throw new Error(message); };
     const style = (selector, property) => getComputedStyle(document.querySelector(selector))[property];
     const choose = theme => document.querySelector(`[data-sidebar-theme-option="${theme}"]`).click();
+    const rootColour = name => {
+        const probe = document.createElement("span");
+        probe.style.color = getComputedStyle(document.documentElement).getPropertyValue(name);
+        document.body.appendChild(probe);
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+    };
     const contrast = (a, b) => {
         const luminance = colour => {
             const channels = colour.match(/\\d+/g).slice(0, 3).map(Number).map(value => {
@@ -152,8 +172,26 @@ window.addEventListener("load", async () => {
     });
     try {
         check(!document.documentElement.dataset.sidebarTheme, "default is not blue");
-        const statuses = [style(".user-active", "backgroundColor"), style(".limit-status", "backgroundColor"),
-            style(".limit-deactivate-button", "backgroundColor")];
+        const statuses = [style(".user-active", "backgroundColor"), style(".limit-status", "backgroundColor")];
+        const utility = [style("#start-timer", "backgroundImage"), style("[data-select-all]", "backgroundImage")];
+        const row = document.getElementById("row-template").content.cloneNode(true);
+        document.querySelector(".page").appendChild(row);
+        const selected = document.createElement("div");
+        selected.className = "curability-selection-item";
+        const removeSelection = document.createElement("button");
+        removeSelection.type = "button";
+        selected.appendChild(removeSelection);
+        document.querySelector(".page").appendChild(selected);
+        let submissions = 0;
+        document.querySelector(".limits-page").addEventListener("submit", event => {
+            event.preventDefault();
+            submissions++;
+        });
+        document.getElementById("disabled").click();
+        check(submissions === 0, "disabled button submitted the form");
+        document.getElementById("primary").click();
+        check(submissions === 1 && document.getElementById("primary").form.action.endsWith("/limit"),
+            "form submission changed");
         const backgrounds = new Set(), cards = new Set(), panels = new Set(), headers = new Set(), buttons = new Set();
         const tooltips = new Set(), dialogs = new Set(), links = new Set();
         for (const theme of ["blue", "pink", "green", "yellow"]) {
@@ -164,12 +202,20 @@ window.addEventListener("load", async () => {
             cards.add(style(".dashboard-card", "backgroundColor"));
             panels.add(style(".left-panel", "backgroundColor"));
             headers.add(style(".dashboard-card th", "backgroundColor"));
-            buttons.add(style("#primary", "backgroundColor"));
+            const gradient = style("#primary", "backgroundImage");
+            buttons.add(gradient);
+            for (const selector of [".afterstorage-action-button", "#login", ".limit-deactivate-button",
+                "#filter", ".btn-secondary", ".reject-button", ".danger-button", ".remove-row",
+                ".curability-selection-item button"]) {
+                check(style(selector, "backgroundImage") === gradient, theme + " inconsistent button: " + selector);
+            }
             tooltips.add(style(".result-tooltip", "backgroundColor"));
             dialogs.add(style(".release-notes-dialog", "backgroundColor"));
             links.add(style("#theme-link", "color"));
-            check(contrast(style("#primary", "color"), style("#primary", "backgroundColor")) >= 4.5,
-                theme + " button contrast");
+            for (const variable of ["--app-button-start", "--app-button-end", "--app-button-hover"]) {
+                check(contrast(style("#primary", "color"), rootColour(variable)) >= 4.5,
+                    theme + " button contrast: " + variable);
+            }
             check(contrast(style("#theme-link", "color"), style("body", "backgroundColor")) >= 4.5,
                 theme + " link contrast");
             check(contrast(style("body", "color"), style(".page table", "backgroundColor")) >= 4.5,
@@ -177,8 +223,16 @@ window.addEventListener("load", async () => {
             document.getElementById("theme-input").focus();
             check(contrast(style("#theme-input", "borderTopColor"), style("#theme-input", "backgroundColor")) >= 3,
                 theme + " focus contrast");
-            check(statuses.join() === [style(".user-active", "backgroundColor"), style(".limit-status", "backgroundColor"),
-                style(".limit-deactivate-button", "backgroundColor")].join(), theme + " changed status colours");
+            document.getElementById("primary").focus();
+            check(document.getElementById("primary").matches(":focus-visible") &&
+                style("#primary", "outlineStyle") === "solid" && parseFloat(style("#primary", "outlineWidth")) >= 3,
+                theme + " button focus indicator");
+            check(statuses.join() === [style(".user-active", "backgroundColor"), style(".limit-status", "backgroundColor")].join(),
+                theme + " changed status colours");
+            check(utility.join() === [style("#start-timer", "backgroundImage"),
+                style("[data-select-all]", "backgroundImage")].join(), theme + " changed utility buttons");
+            check(style("#disabled", "cursor") === "not-allowed" && Number(style("#disabled", "opacity")) < 1,
+                theme + " disabled button is not distinct");
         }
         check([backgrounds, cards, panels, headers, buttons, tooltips, dialogs, links].every(colours => colours.size === 4),
             "a main app surface or accent did not change");
