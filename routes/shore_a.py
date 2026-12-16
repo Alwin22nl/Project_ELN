@@ -8,7 +8,7 @@ from flask import(
     flash
 )
 
-from datetime import date, datetime
+from datetime import date
 from helper import permission_required
 
 from repositories.shore_a_repository import ShoreARepository
@@ -56,8 +56,7 @@ def shore_a_prep():
         "tests/shore_a/shore_a_prep.html",
         samples=samples,
         results=results,
-        today=date.today(),
-        now=datetime.now()
+        today=date.today()
     )
 
 @shore_a_bp.route("/shore_a/shore_a_test", methods=["GET", "POST"])

@@ -1,7 +1,6 @@
-from datetime import datetime
-
 from models.tensile import TensilePrep, TensileMeasure, TensileTest
 from services.limit_processing_service import get_limit_processing_service
+from services.preparation_date import parse_preparation_date
 
 class TensileService:
     def __init__(self, repository):
@@ -14,14 +13,10 @@ class TensileService:
 
         try:
             sample_ids = [int(value) for value in raw_sample_ids]
-            prepared_date = datetime.strptime(
-                form["prepared_date"],
-                "%Y-%m-%dT%H:%M"
-            )
-        except (KeyError, TypeError, ValueError):
-            raise ValueError(
-                "Selecteer geldige batches en voer een geldige datum en tijd in."
-            )
+        except (TypeError, ValueError):
+            raise ValueError("Een of meer geselecteerde batches zijn ongeldig.")
+
+        prepared_date = parse_preparation_date(form.get("prepared_date"))
 
         if len(sample_ids) != len(set(sample_ids)):
             raise ValueError("Dezelfde batch is meerdere keren geselecteerd.")

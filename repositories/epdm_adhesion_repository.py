@@ -13,15 +13,17 @@ class EpdmAdhesionRepository:
                 (
                     sample_id,
                     operator_id,
-                    remark
+                    remark,
+                    prepared_date
                 )
                 VALUES
-                (%s,%s,%s)
+                (%s,%s,%s,%s)
                 """,
                 (
                     result.sample_id,
                     result.operator_id,
                     result.remark,
+                    result.prepared_date,
                 )
             )
 

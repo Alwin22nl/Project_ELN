@@ -1,6 +1,7 @@
 from models.adhesion import AdhesionPrep, AdhesionTest
 from services.adhesion_measurements import parse_adhesion_measurements
 from services.limit_processing_service import get_limit_processing_service
+from services.preparation_date import parse_preparation_date
 
 class AdhesionService:
     def __init__(self, repository):
@@ -8,6 +9,7 @@ class AdhesionService:
 
     def submit_prep_result(self, form, operator_id):
         sample_id = int(form["sample_id"])
+        prepared_date = parse_preparation_date(form.get("prepared_date"))
 
         if self.repository.adhesion_prep_exists(sample_id):
             raise ValueError("Deze batch is al ingezet!")
@@ -16,6 +18,7 @@ class AdhesionService:
             sample_id=sample_id,
             operator_id=operator_id,
             remark=form["remark"],
+            prepared_date=prepared_date,
         )
         self.repository.add_adhesion_prep(result)
 

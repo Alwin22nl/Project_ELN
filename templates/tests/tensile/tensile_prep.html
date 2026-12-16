@@ -43,12 +43,12 @@ Zettex ELN
                 <div id="selected_batches">Geen geselecteerde batches.</div>
             </div>
 
-            <label for="prepared_date">Datum en tijd van voorbereiding</label>
+            <label for="prepared_date">Datum van voorbereiding</label>
             <input
-                type="datetime-local"
+                type="date"
                 name="prepared_date"
                 id="prepared_date"
-                value="{{ now.strftime('%Y-%m-%dT%H:%M') }}"
+                value="{{ today.strftime('%Y-%m-%d') }}"
                 required
             >
 
