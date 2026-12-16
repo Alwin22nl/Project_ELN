@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let timer = null;
     let flushPromise = null;
     let submitting = false;
+    let submissionPending = false;
     let allowLeave = false;
     const originalFilterValue = filter.value;
 
@@ -118,21 +119,31 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         event.preventDefault();
+        if (submissionPending) {
+            return;
+        }
         if (conflict) {
             status.textContent = "Kopieer uw invoer en laad de pagina opnieuw voordat u opslaat.";
             reload.hidden = false;
             return;
         }
-        if (JSON.stringify(snapshot()) !== savedSnapshot && !dirty) {
-            scheduleSave();
-        }
-        if (await flushDraft() && form.reportValidity()) {
-            submitting = true;
-            try {
-                form.requestSubmit();
-            } finally {
-                submitting = false;
+        submissionPending = true;
+        try {
+            // Let the browser finish the original submission before requesting another one.
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (JSON.stringify(snapshot()) !== savedSnapshot && !dirty) {
+                scheduleSave();
             }
+            if (await flushDraft() && form.reportValidity()) {
+                submitting = true;
+                try {
+                    form.requestSubmit();
+                } finally {
+                    submitting = false;
+                }
+            }
+        } finally {
+            submissionPending = false;
         }
     });
 

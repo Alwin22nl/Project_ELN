@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -9,7 +10,9 @@ from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from unittest.mock import Mock, patch
 
 from config.permissions import PERMISSION_KEYS
@@ -320,6 +323,198 @@ class KarlFischerDraftRouteTests(unittest.TestCase):
 
 
 class KarlFischerDraftBrowserTests(unittest.TestCase):
+    def test_completed_form_performs_actual_registration_request(self):
+        import app as app_module
+
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+        node = shutil.which("node")
+        if not node or subprocess.run(
+            [node, "-e", "process.exit(typeof WebSocket === 'function' && typeof fetch === 'function' ? 0 : 1)"],
+            capture_output=True,
+        ).returncode:
+            self.skipTest("Node.js with built-in WebSocket and fetch is required")
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role", return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.samples.service.get_products",
+            return_value=[{"product_id": 12, "product_name": "Product"}],
+        ), patch(
+            "routes.samples.service.get_recent_mix_batches", return_value=[]
+        ), patch(
+            "routes.samples.service.get_mix_draft",
+            return_value={"revision": 1, "draft_data": {
+                "batch_nr": "LOT", "product_id": "12", "mix_date": "2026-12-01",
+                "initial_weight_kg": "=860+956+28",
+                "initial_weight_expression": "=860+956+28",
+                "initial_vtmo_kg": "0", "moisture_ppm": "2300", "remark": "",
+            }},
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "QC"
+            page = client.get("/mix_batches").get_data(as_text=True)
+
+        match = re.search(r'<form\s+id="mix-batch-form".*?</form>', page, re.DOTALL)
+        self.assertIsNotNone(match)
+        template = (ROOT / "templates" / "mix_batches.html").read_text(encoding="utf-8")
+        calculator = template.rsplit("<script>", 1)[1].split("</script>", 1)[0]
+        html = (
+            "<html><body>" + match.group(0)
+            + '<form><select id="mix-product-filter"><option>All</option></select></form>'
+            + "<script>" + calculator + "</script>"
+            + '<script src="/static/js/mix_batch_draft.js"></script>'
+        )
+
+        html += "</body></html>"
+        autosave = (ROOT / "Static" / "js" / "mix_batch_draft.js").read_bytes()
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def handle(self):
+                try:
+                    super().handle()
+                except ConnectionResetError:
+                    pass
+
+            def log_message(self, format, *args):
+                pass
+
+            def reply(self, body, content_type="text/html; charset=utf-8"):
+                self.send_response(200)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                path = urlsplit(self.path).path
+                requests.append(("GET " + path, b""))
+                if path == "/":
+                    self.reply(html.encode("utf-8"))
+                elif path == "/static/js/mix_batch_draft.js":
+                    self.reply(autosave, "application/javascript")
+                elif path == "/notifications":
+                    self.reply(b"[]", "application/json")
+                else:
+                    self.reply(b"")
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"]))
+                path = urlsplit(self.path).path
+                requests.append((path, body))
+                if path == "/mix_batches/draft":
+                    self.reply(b'{"revision":"1"}', "application/json")
+                elif path == "/mix_batches":
+                    self.send_response(204)
+                    self.end_headers()
+                else:
+                    self.send_error(404)
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                with tempfile.TemporaryDirectory() as directory:
+                    try:
+                        result = subprocess.run(
+                            [
+                                node, "-e", """
+const {spawn} = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const [browser, profile, url] = process.argv.slice(1);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+(async () => {
+    const chrome = spawn(browser, [
+        "--headless", "--disable-gpu", "--no-first-run", "--disable-background-networking",
+        "--remote-debugging-port=0", "--user-data-dir=" + profile, url
+    ], {stdio: "ignore"});
+    let socket;
+    try {
+        const portFile = path.join(profile, "DevToolsActivePort");
+        for (let i = 0; i < 200 && !fs.existsSync(portFile); i++) await sleep(50);
+        const port = fs.readFileSync(portFile, "utf8").split("\\n")[0];
+        let target;
+        for (let i = 0; i < 100 && !target; i++) {
+            const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+            target = targets.find(item => item.type === "page" && item.url.startsWith(url));
+            if (!target) await sleep(50);
+        }
+        if (!target) throw new Error("Browser page not found");
+        socket = new WebSocket(target.webSocketDebuggerUrl);
+        await new Promise((resolve, reject) => {
+            socket.onopen = resolve;
+            socket.onerror = reject;
+        });
+        let nextId = 0;
+        const pending = new Map();
+        socket.onmessage = event => {
+            const message = JSON.parse(event.data);
+            if (!pending.has(message.id)) return;
+            const {resolve, reject} = pending.get(message.id);
+            pending.delete(message.id);
+            if (message.error) reject(new Error(message.error.message));
+            else resolve(message.result);
+        };
+        const send = (method, params = {}) => new Promise((resolve, reject) => {
+            const id = ++nextId;
+            pending.set(id, {resolve, reject});
+            socket.send(JSON.stringify({id, method, params}));
+        });
+        let box;
+        for (let i = 0; i < 100; i++) {
+            const response = await send("Runtime.evaluate", {
+                expression: `(() => {
+                    if (document.readyState !== "complete") return null;
+                    window.submitCount = 0;
+                    document.getElementById("mix-batch-form").addEventListener("submit", () => window.submitCount++);
+                    const r = document.querySelector('#mix-batch-form button[type=submit]').getBoundingClientRect();
+                    return {x: r.x + r.width / 2, y: r.y + r.height / 2};
+                })()`,
+                returnByValue: true
+            });
+            box = response.result.value;
+            if (box) break;
+            await sleep(50);
+        }
+        if (!box) throw new Error("Form did not load");
+        await send("Input.dispatchMouseEvent", {type: "mousePressed", ...box, button: "left", clickCount: 1});
+        await send("Input.dispatchMouseEvent", {type: "mouseReleased", ...box, button: "left", clickCount: 1});
+        await sleep(1500);
+        const state = await send("Runtime.evaluate", {
+            expression: "JSON.stringify({submitCount: window.submitCount, status: document.getElementById('mix-draft-status').textContent.trim()})",
+            returnByValue: true
+        });
+        console.log(state.result.value);
+        await send("Browser.close");
+    } finally {
+        if (socket) socket.close();
+        chrome.kill();
+    }
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""",
+                                browser, str(Path(directory) / "profile"),
+                                f"http://127.0.0.1:{server.server_port}/",
+                            ],
+                            capture_output=True, text=True, encoding="utf-8",
+                            errors="replace", timeout=30,
+                        )
+                    except subprocess.TimeoutExpired:
+                        self.fail(f"Browser test timed out; requests: {requests!r}")
+            finally:
+                server.shutdown()
+                thread.join()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registrations = [body for path, body in requests if path == "/mix_batches"]
+        self.assertEqual(len(registrations), 1, f"{result.stdout}; {requests!r}")
+        self.assertFalse(any(path == "/mix_batches/draft" for path, _ in requests))
+        submitted = parse_qs(registrations[0].decode("utf-8"))
+        self.assertEqual(submitted["initial_weight_kg"], ["1844"])
+        self.assertEqual(submitted["draft_revision"], ["1"])
+
     def run_browser_scenario(self, scenario):
         browser = find_browser()
         if not browser:
