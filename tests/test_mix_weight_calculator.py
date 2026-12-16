@@ -105,6 +105,7 @@ class MixWeightCalculatorTests(unittest.TestCase):
     <input id="initial-weight-expression" name="initial_weight_expression" type="hidden" value="=860+956+28">
     <small id="initial-weight-error"></small>
     <input id="moisture-ppm" type="number" value="2300" required>
+    <input id="initial-vtmo" type="number" value="0">
     <output id="vtmo-amount"></output>
     <button type="submit">Save</button>
 </form>
@@ -117,6 +118,7 @@ window.addEventListener("load", () => setTimeout(() => {
     const expression = document.getElementById("initial-weight-expression");
     const error = document.getElementById("initial-weight-error");
     const output = document.getElementById("vtmo-amount");
+    const moisture = document.getElementById("moisture-ppm");
     let submitted = null;
     form.addEventListener("submit", event => {
         event.preventDefault();
@@ -130,6 +132,21 @@ window.addEventListener("load", () => setTimeout(() => {
     };
     try {
         check(weight.value === "1844", "restored form did not show the total");
+        moisture.focus();
+        const wheel = new WheelEvent("wheel", {bubbles: true, cancelable: true, deltaY: 100});
+        moisture.dispatchEvent(wheel);
+        check(moisture.value === "2300", "scroll changed moisture");
+        check(document.activeElement !== moisture, "scroll left moisture focused");
+        check(!wheel.defaultPrevented, "scrolling the page was blocked");
+        const vtmo = document.getElementById("initial-vtmo");
+        vtmo.focus();
+        vtmo.dispatchEvent(new WheelEvent("wheel", {bubbles: true, cancelable: true, deltaY: 100}));
+        check(document.activeElement === vtmo, "scroll affected another input");
+        moisture.value = "2400";
+        moisture.dispatchEvent(new Event("input", {bubbles: true}));
+        check(output.textContent === "29.5", "editing moisture did not update the preview");
+        moisture.value = "2300";
+        moisture.dispatchEvent(new Event("input", {bubbles: true}));
         weight.focus();
         check(weight.value === "=860+956+28", "restored form lost the expression");
         weight.blur();

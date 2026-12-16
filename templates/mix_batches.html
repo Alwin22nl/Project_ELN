@@ -9,10 +9,7 @@ Karl-Fischer
 <div class="container batch-management-layout">
     <section class="left-panel" aria-label="Masterbatchregistratie">
         <h2>Registreer Mix-batch</h2>
-        <p>
-            Registreer de mixgegevens. Testbatches worden pas bij aankomst
-            in het laboratorium via de batchpagina aangemaakt.
-        </p>
+
         <form
             id="mix-batch-form"
             action="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
@@ -89,7 +86,6 @@ Karl-Fischer
                 value="{{ mix_form_data.get('initial_weight_expression', '') }}"
             >
             <small id="initial-weight-help" class="form-help">
-                Voer een gewicht of optelsom in, bijvoorbeeld =860+956+28.
             </small>
             <small id="initial-weight-error" class="form-help" role="alert"></small>
 
@@ -104,7 +100,7 @@ Karl-Fischer
                 required
             >
             <small class="form-help">
-                Deze VTMO zit al in het begingewicht en wordt alleen meegenomen in VTMO totaal.
+                Initiele VTMO ook meenemen in het begingewicht!
             </small>
             <br>
             <br>
@@ -312,6 +308,12 @@ document.addEventListener("DOMContentLoaded", function () {
         updateCalculation();
     });
     weightInput.addEventListener("blur", confirmWeight);
+    // Blur before the wheel's default action so it scrolls rather than changing the value.
+    moistureInput.addEventListener("wheel", function () {
+        if (document.activeElement === moistureInput) {
+            moistureInput.blur();
+        }
+    }, {passive: false});
     mixForm.addEventListener("submit", function (event) {
         if (!confirmWeight()) {
             event.preventDefault();
