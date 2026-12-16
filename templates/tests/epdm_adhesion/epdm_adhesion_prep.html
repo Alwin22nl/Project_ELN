@@ -39,6 +39,15 @@ Zettex ELN
                 {% endfor %}
             </select>
             <br><br>
+            <label for="prepared_date">Datum van voorbereiding</label>
+            <input
+                type="date"
+                name="prepared_date"
+                id="prepared_date"
+                value="{{ today.strftime('%Y-%m-%d') }}"
+                required
+            >
+            <br><br>
             <!-- REMARK -->
             <label for="remark">
                 Opmerking

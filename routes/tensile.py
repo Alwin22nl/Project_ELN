@@ -8,7 +8,7 @@ from flask import(
     flash
 )
 
-from datetime import date, datetime
+from datetime import date
 from helper import permission_required
 
 from repositories.tensile_repository import TensileRepository
@@ -55,8 +55,7 @@ def tensile_prep():
         "tests/tensile/tensile_prep.html",
         samples=samples,
         prepared=prepared,
-        today=date.today(),
-        now=datetime.now()
+        today=date.today()
     )
 
 @tensile_bp.route("/tensile/tensile_measure", methods=["GET", "POST"])

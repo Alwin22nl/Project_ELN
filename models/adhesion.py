@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -7,6 +8,7 @@ class AdhesionPrep:
     sample_id: str
     operator_id: int
     remark: str
+    prepared_date: datetime
 
 @dataclass
 class AdhesionTest:
