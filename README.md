@@ -1,6 +1,9 @@
 [Project LIMSELN.txt](https://github.com/user-attachments/files/30976133/Project.LIMSELN.txt)
 Project LIMS/ELN
 
+Appearance: choose a colour in the user menu to theme the sidebar and main app.
+The preference is saved per user in the current browser and device.
+
 Goal of v1.0: 
 the Goal of V1 is to replace the excel-based lab records for quality control for a basic data management system to record and display the results.
 

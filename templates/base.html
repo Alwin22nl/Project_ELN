@@ -36,7 +36,7 @@
                     }
                 } catch (error) {
                     console.error(
-                        "Sidebarkleurvoorkeur kon niet worden geladen:",
+                        "Kleurvoorkeur kon niet worden geladen:",
                         error
                     );
                 }
@@ -212,10 +212,10 @@
                                 <div
                                     class="sidebar-theme-picker"
                                     role="group"
-                                    aria-label="Kleurenschema zijbalk"
+                                    aria-label="Kleurenschema app"
                                 >
                                     <span class="sidebar-theme-picker-title">
-                                        Kleurenschema zijbalk
+                                        Kleurenschema app
                                     </span>
                                     <button
                                         type="button"
@@ -359,6 +359,10 @@
                 </button>
             </div>
             <ul>
+                <li>
+                    The selected sidebar colour now also themes the main app,
+                    including backgrounds, surfaces and accents.
+                </li>
                 <li>
                     Added a dedicated Karl-Fischer page for registering mix
                     batches and reviewing recent results, accessible through
@@ -723,7 +727,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     localStorage.setItem(themeStorageKey, theme);
                 } catch (error) {
                     console.error(
-                        "Sidebarkleurvoorkeur kon niet worden opgeslagen:",
+                        "Kleurvoorkeur kon niet worden opgeslagen:",
                         error
                     );
                 }

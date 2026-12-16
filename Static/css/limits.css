@@ -28,8 +28,8 @@
 .limits-section {
     margin-top: 28px;
     padding: 20px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 8px;
 }
 
@@ -52,7 +52,7 @@
     padding: 8px 12px;
     border: none;
     border-radius: 5px;
-    background: #2563eb;
+    background: var(--app-button-end);
     color: white;
     cursor: pointer;
 }
