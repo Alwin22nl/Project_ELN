@@ -1,5 +1,6 @@
 from models.change_request import ChangeRequest
 from config.test import TEST_CONFIG
+from services.mix_batch_changes import MIX_CHANGE_FIELDS, prepare_mix_change
 
 
 class ChangeRequestService:
@@ -9,6 +10,11 @@ class ChangeRequestService:
         self.notification_service = notification_service
 
     def create_request(self, form, requested_by):
+        request_type = form.get("request_type", "test")
+        if request_type == "mix_batch":
+            return self.create_mix_request(form, requested_by)
+        if request_type != "test":
+            raise ValueError("Onbekend type wijzigingsaanvraag.")
 
         sample_id = int(form["sample_id"])
         test_key = form["test_target"]
@@ -86,6 +92,69 @@ class ChangeRequestService:
             )
 
         return change_request_id
+
+    def get_mix_batches(self, product_id):
+        if not product_id or product_id <= 0:
+            raise ValueError("Selecteer een geldig product.")
+        return self.repository.get_mix_batches(product_id)
+
+    def get_mix_fields(self, mix_batch_id):
+        row = self.repository.get_mix_batch(mix_batch_id)
+        if not row:
+            raise ValueError("De geselecteerde mix-batch bestaat niet.")
+        fields = []
+        for field, label in MIX_CHANGE_FIELDS.items():
+            value = row[field]
+            if field == "product_id":
+                value = row["product_name"]
+            elif field == "initial_weight_kg":
+                expression = row["initial_weight_expression"]
+                value = (
+                    f"{expression} = {value} kg"
+                    if expression else f"{value} kg (berekening niet beschikbaar)"
+                )
+            fields.append({"field": field, "label": label, "value": str(value) if value is not None else ""})
+        return fields
+
+    def create_mix_request(self, form, requested_by):
+        try:
+            product_id = int(form.get("mix_product_id", ""))
+            mix_batch_id = int(form.get("mix_batch_id", ""))
+        except (TypeError, ValueError):
+            raise ValueError("Selecteer een geldig product en een geldige mix-batch.") from None
+        row = self.repository.get_mix_batch(mix_batch_id)
+        if not row or row["product_id"] != product_id:
+            raise ValueError("De geselecteerde mix-batch hoort niet bij dit product.")
+        field = form.get("mix_field_name", "")
+        reason = form.get("reason", "").strip()
+        if not reason:
+            raise ValueError("Een reden voor de wijziging is verplicht!")
+        context = prepare_mix_change(row, field, form.get("mix_new_value", ""))
+        if field == "product_id":
+            product_name = self.repository.get_product_name(int(context["updates"][field]))
+            if product_name is None:
+                raise ValueError("Selecteer een geldig product.")
+            if row["has_linked_samples"]:
+                raise ValueError("Het product kan niet worden gewijzigd: testbatches zijn gekoppeld.")
+            context["old_display"] = row["product_name"]
+            context["new_display"] = product_name
+        elif field == "batch_nr" and self.repository.mix_batch_number_exists(
+            context["updates"][field], mix_batch_id
+        ):
+            raise ValueError("Dit mix-batchnummer bestaat al.")
+
+        request_id = self.repository.create_mix_request(
+            requested_by, mix_batch_id, field, reason, context
+        )
+        for user in self.notification_service.get_other_users(requested_by):
+            self.notification_service.create_notification(
+                user_id=user["user_id"], notification_type="change_request",
+                title="Nieuwe Wijzigingsaanvraag",
+                message=f'Mix-batch {row["batch_nr"]} - {MIX_CHANGE_FIELDS[field]}',
+                reference_type="change_request", reference_id=request_id,
+                link="/change_request/approvals"
+            )
+        return request_id
 
     def get_products(self):
         return self.repository.get_products()
@@ -246,6 +315,12 @@ class ChangeRequestService:
                 "field_name"
             ]
 
+            if item["table_name"] == "mix_batches":
+                item["test_label"] = "Mix-batch"
+                item["field_label"] = MIX_CHANGE_FIELDS.get(item["field_name"], item["field_name"])
+                requests.append(item)
+                continue
+
             for test_key, config in TEST_CONFIG.items():
 
                 if (
@@ -294,6 +369,12 @@ class ChangeRequestService:
             item["field_label"] = item[
                 "field_name"
             ]
+
+            if item["table_name"] == "mix_batches":
+                item["test_label"] = "Mix-batch"
+                item["field_label"] = MIX_CHANGE_FIELDS.get(item["field_name"], item["field_name"])
+                requests.append(item)
+                continue
 
             for test_key, config in TEST_CONFIG.items():
 
@@ -375,6 +456,12 @@ class ChangeRequestService:
                 "Je kunt je eigen wijzigingsaanvraag "
                 "niet goedkeuren."
             )
+
+        if change["table_name"] == "mix_batches":
+            self.repository.approve_mix_request(change_request_id, reviewer_id, review_comment)
+            if self.notification_service:
+                self.notification_service.close_change_request_notifications(change_request_id)
+            return
 
         config = None
 

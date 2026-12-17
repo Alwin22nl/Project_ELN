@@ -314,6 +314,14 @@ class SampleRepository:
         cursor = connection.cursor()
 
         try:
+            if sample.mix_batch_id is not None:
+                cursor.execute(
+                    "SELECT product_id FROM mix_batches WHERE mix_batch_id = %s FOR UPDATE",
+                    (sample.mix_batch_id,)
+                )
+                mix_batch = cursor.fetchone()
+                if mix_batch is None or mix_batch[0] != sample.product_id:
+                    raise ValueError("De gekozen masterbatch hoort niet meer bij dit product.")
             cursor.execute(
                 """
                 INSERT INTO samples

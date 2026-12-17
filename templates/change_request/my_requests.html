@@ -64,7 +64,7 @@
                             <!-- CHANGE -->
                             <td>
                                 <span class="old-value">
-                                    {{ change.old_value }}
+                                    {{ change.old_value if change.old_value is not none else "—" }}
                                 </span>
 
                                 →
@@ -72,6 +72,13 @@
                                 <span class="new-value">
                                     {{ change.new_value }}
                                 </span>
+                                {% if change.mix_context and change.mix_context.preview %}
+                                <div>
+                                    {% for value in change.mix_context.preview %}
+                                    <div>{{ value.label }}: {{ value.old if value.old is not none else "—" }} → {{ value.new }}</div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                             </td>
 
                             <!-- REASON -->

@@ -31,6 +31,25 @@ def parse_initial_weight_expression(expression):
         raise ValueError("Vul een geldige berekening voor het begingewicht in.") from None
 
 
+def calculate_mix_totals(initial_weight_kg, initial_vtmo_kg, moisture_ppm):
+    calculated_vtmo_kg = (
+        Decimal("0.0000054815")
+        * (moisture_ppm + Decimal("500"))
+        * initial_weight_kg
+    )
+    vtmo_kg = (
+        (calculated_vtmo_kg * Decimal("2")).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        )
+        / Decimal("2")
+    )
+    return {
+        "vtmo_kg": vtmo_kg,
+        "total_vtmo_kg": initial_vtmo_kg + vtmo_kg,
+        "new_total_weight_kg": initial_weight_kg + vtmo_kg,
+    }
+
+
 class SamplesService:
     MIX_DRAFT_FIELDS = frozenset({
         "batch_nr", "product_id", "mix_date", "initial_weight_kg",
@@ -117,7 +136,10 @@ class SamplesService:
 
         next_sequence = self.repository.get_next_sequence(sample.product_id)
 
-        self.repository.add_sample(sample, next_sequence)
+        try:
+            self.repository.add_sample(sample, next_sequence)
+        except ValueError as exc:
+            return str(exc)
 
         return None
 
@@ -214,18 +236,7 @@ class SamplesService:
         if not moisture_ppm.is_finite() or moisture_ppm < 0:
             return "Het vochtgehalte in ppm mag niet negatief zijn."
 
-        calculated_vtmo_kg = (
-            Decimal("0.0000054815")
-            * (moisture_ppm + Decimal("500"))
-            * initial_weight_kg
-        )
-        vtmo_kg = (
-            (calculated_vtmo_kg * Decimal("2")).quantize(
-                Decimal("1"),
-                rounding=ROUND_HALF_UP,
-            )
-            / Decimal("2")
-        )
+        totals = calculate_mix_totals(initial_weight_kg, initial_vtmo_kg, moisture_ppm)
 
         mix_batch = MixBatch(
             batch_nr=batch_nr,
@@ -236,9 +247,7 @@ class SamplesService:
             initial_vtmo_kg=initial_vtmo_kg,
             moisture_ppm=moisture_ppm,
             remark=form.get("remark", "").strip(),
-            vtmo_kg=vtmo_kg,
-            total_vtmo_kg=initial_vtmo_kg + vtmo_kg,
-            new_total_weight_kg=initial_weight_kg + vtmo_kg,
+            **totals,
         )
         draft_revision = form.get("draft_revision")
         if draft_revision is None:

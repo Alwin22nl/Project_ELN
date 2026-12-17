@@ -1,10 +1,178 @@
 from database import get_connection, get_dict_cursor
 
 from psycopg2 import sql
+from psycopg2.errors import UniqueViolation
 from psycopg2.extras import Json
+from services.mix_batch_changes import MIX_CHANGE_FIELDS, prepare_mix_change
 
 
 class ChangeRequestRepository:
+    def get_mix_batches(self, product_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """SELECT mix_batch_id, batch_nr FROM mix_batches
+                   WHERE product_id = %s ORDER BY mix_date DESC, mix_batch_id DESC""",
+                (product_id,)
+            )
+            return cursor.fetchall()
+        finally:
+            cursor.close()
+            connection.close()
+
+    def get_mix_batch(self, mix_batch_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """SELECT m.*, p.product_name,
+                          EXISTS (SELECT 1 FROM samples s WHERE s.mix_batch_id = m.mix_batch_id)
+                              AS has_linked_samples
+                   FROM mix_batches m JOIN products p ON p.product_id = m.product_id
+                   WHERE m.mix_batch_id = %s""",
+                (mix_batch_id,)
+            )
+            return cursor.fetchone()
+        finally:
+            cursor.close()
+            connection.close()
+
+    def get_product_name(self, product_id):
+        connection = get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute("SELECT product_name FROM products WHERE product_id = %s", (product_id,))
+            result = cursor.fetchone()
+            return result[0] if result else None
+        finally:
+            cursor.close()
+            connection.close()
+
+    def mix_batch_number_exists(self, batch_nr, mix_batch_id):
+        connection = get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                "SELECT EXISTS (SELECT 1 FROM mix_batches WHERE batch_nr = %s AND mix_batch_id <> %s)",
+                (batch_nr, mix_batch_id)
+            )
+            return cursor.fetchone()[0]
+        finally:
+            cursor.close()
+            connection.close()
+
+    def create_mix_request(self, requested_by, mix_batch_id, field, reason, context):
+        connection = get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                """INSERT INTO change_requests
+                   (requested_by, sample_id, table_name, record_id, field_name,
+                    old_value, new_value, reason, mix_batch_id, mix_context)
+                   VALUES (%s, NULL, 'mix_batches', %s, %s, %s, %s, %s, %s, %s)
+                   RETURNING change_request_id""",
+                (requested_by, mix_batch_id, field, context["old_display"],
+                 context["new_display"], reason, mix_batch_id, Json(context))
+            )
+            request_id = cursor.fetchone()[0]
+            connection.commit()
+            return request_id
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
+    def approve_mix_request(self, change_request_id, reviewer_id, review_comment):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        field = None
+        try:
+            cursor.execute(
+                "SELECT * FROM change_requests WHERE change_request_id = %s FOR UPDATE",
+                (change_request_id,)
+            )
+            change = cursor.fetchone()
+            if not change or change["status"] != "pending":
+                raise ValueError("Deze wijzigingsaanvraag bestaat niet of is al behandeld.")
+            if change["requested_by"] == reviewer_id:
+                raise ValueError("Je kunt je eigen wijzigingsaanvraag niet goedkeuren.")
+            if (change["table_name"] != "mix_batches" or change["mix_batch_id"] is None
+                    or change["record_id"] != change["mix_batch_id"]
+                    or change["field_name"] not in MIX_CHANGE_FIELDS):
+                raise ValueError("Ongeldige mix-batchaanvraag.")
+
+            cursor.execute(
+                "SELECT * FROM mix_batches WHERE mix_batch_id = %s FOR UPDATE",
+                (change["mix_batch_id"],)
+            )
+            row = cursor.fetchone()
+            if row is None:
+                raise ValueError("De mix-batch bestaat niet meer.")
+            context = change["mix_context"]
+            if not isinstance(context, dict) or not isinstance(context.get("raw_value"), str):
+                raise ValueError("De opgeslagen mix-batchaanvraag is ongeldig.")
+            field = change["field_name"]
+            try:
+                current = prepare_mix_change(row, field, context["raw_value"])
+            except ValueError:
+                raise ValueError(
+                    "De oorspronkelijke waarde is inmiddels gewijzigd. Dien een nieuwe aanvraag in."
+                ) from None
+            if any(current[key] != context.get(key) for key in ("snapshot", "updates", "preview")):
+                raise ValueError(
+                    "De oorspronkelijke waarde is inmiddels gewijzigd. Dien een nieuwe aanvraag in."
+                )
+            updates = current["updates"]
+            if field == "product_id":
+                cursor.execute("SELECT 1 FROM products WHERE product_id = %s", (updates[field],))
+                if cursor.fetchone() is None:
+                    raise ValueError("Het gekozen product bestaat niet meer.")
+                cursor.execute("SELECT 1 FROM samples WHERE mix_batch_id = %s LIMIT 1", (change["mix_batch_id"],))
+                if cursor.fetchone() is not None:
+                    raise ValueError("Het product kan niet worden gewijzigd: testbatches zijn gekoppeld.")
+            if field == "batch_nr":
+                cursor.execute(
+                    "SELECT 1 FROM mix_batches WHERE batch_nr = %s AND mix_batch_id <> %s",
+                    (updates[field], change["mix_batch_id"])
+                )
+                if cursor.fetchone() is not None:
+                    raise ValueError("Dit mix-batchnummer bestaat al.")
+
+            assignments = sql.SQL(", ").join(
+                sql.SQL("{} = %s").format(sql.Identifier(name)) for name in updates
+            )
+            cursor.execute(
+                sql.SQL("UPDATE mix_batches SET {} WHERE mix_batch_id = %s").format(assignments),
+                tuple(updates.values()) + (change["mix_batch_id"],)
+            )
+            old_values = {name: None if row[name] is None else str(row[name]) for name in updates}
+            cursor.execute(
+                """INSERT INTO audit_log
+                   (table_name, record_id, changed_by, changed_at, old_values, new_values, reason)
+                   VALUES ('mix_batches', %s, %s, CURRENT_TIMESTAMP, %s, %s, %s)""",
+                (change["mix_batch_id"], reviewer_id, Json(old_values), Json(updates), change["reason"])
+            )
+            cursor.execute(
+                """UPDATE change_requests SET status='approved', reviewed_by=%s,
+                   reviewed_at=CURRENT_TIMESTAMP, review_comment=%s WHERE change_request_id=%s""",
+                (reviewer_id, review_comment, change_request_id)
+            )
+            connection.commit()
+        except UniqueViolation as error:
+            connection.rollback()
+            if field == "batch_nr" and error.diag.table_name == "mix_batches":
+                raise ValueError("Dit mix-batchnummer bestaat al.") from None
+            raise
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
     def create_request(self, change_request):
         connection = get_connection()
         cursor = connection.cursor()
@@ -294,7 +462,9 @@ class ChangeRequestRepository:
                     cr.change_request_id,
                     cr.table_name,
                     cr.sample_id,
-                    s.batch_nr,
+                    COALESCE(m.batch_nr, s.batch_nr) AS batch_nr,
+                    cr.mix_batch_id,
+                    cr.mix_context,
                     cr.record_id,
                     cr.field_name,
                     cr.old_value,
@@ -307,6 +477,8 @@ class ChangeRequestRepository:
                 FROM change_requests AS cr
                 LEFT JOIN samples AS s
                 ON s.sample_id = cr.sample_id
+                LEFT JOIN mix_batches AS m
+                ON m.mix_batch_id = cr.mix_batch_id
                 WHERE cr.requested_by = %s
                 ORDER BY cr.requested_at DESC, cr.change_request_id DESC
                 """,
@@ -329,7 +501,9 @@ class ChangeRequestRepository:
                 SELECT
                     cr.change_request_id,
                     cr.sample_id,
-                    s.batch_nr,
+                    COALESCE(m.batch_nr, s.batch_nr) AS batch_nr,
+                    cr.mix_batch_id,
+                    cr.mix_context,
                     cr.requested_by,
                     u.name AS requested_by_name,
                     cr.table_name,
@@ -345,6 +519,8 @@ class ChangeRequestRepository:
                 ON u.user_id = cr.requested_by
                 LEFT JOIN samples AS s
                 ON s.sample_id = cr.sample_id
+                LEFT JOIN mix_batches AS m
+                ON m.mix_batch_id = cr.mix_batch_id
                 WHERE cr.status = 'pending'
                   AND cr.requested_by <> %s
                 ORDER BY cr.requested_at ASC
@@ -425,7 +601,8 @@ class ChangeRequestRepository:
                     old_value,
                     new_value,
                     reason,
-                    status
+                    status,
+                    mix_batch_id
                 FROM change_requests
                 WHERE change_request_id = %s
                 """,

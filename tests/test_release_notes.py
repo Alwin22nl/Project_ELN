@@ -37,6 +37,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"sidebar colour now also themes the main app", response.data)
         self.assertIn(b"Initial weight accepts addition expressions", response.data)
         self.assertIn(b"Initial-weight calculations are saved with new mix-batches", response.data)
+        self.assertIn(b"Mix-batch corrections can be requested and reviewed", response.data)
         self.assertIn(b"Karl-Fischer registration automatically saves a shared draft", response.data)
         self.assertIn(b"VTMO to add is calculated", response.data)
         self.assertIn(b"rounded to the nearest 0.5 kg", response.data)
