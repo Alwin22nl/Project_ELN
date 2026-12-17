@@ -15,7 +15,7 @@ from tests.test_mix_weight_calculator import find_browser
 ROOT = Path(__file__).resolve().parents[1]
 
 class SharedAppShellTests(unittest.TestCase):
-    def test_dashboard_renders_shared_navigation_and_afterstorage_controls(self):
+    def test_dashboard_renders_shared_navigation_without_afterstorage_controls(self):
         import app as app_module
 
         with mock_active_user_access(), patch(
@@ -77,11 +77,11 @@ class SharedAppShellTests(unittest.TestCase):
         self.assertIn(b'data-sidebar-theme-option="yellow"', response.data)
         self.assertIn(b'aria-label="Kleurenschema app"', response.data)
         self.assertIn(b"Uitharding in diepte agenda", response.data)
-        self.assertIn(b"B-11 \xe2\x80\x94 Product A", response.data)
-        self.assertIn(b"B-22 AS \xe2\x80\x94 Product B", response.data)
-        self.assertIn(b'data-select-all="placeBatchList"', response.data)
-        self.assertIn(b'data-clear-selection="removeBatchList"', response.data)
-        self.assertEqual(response.data.count(b'class="dashboard-card-toggle"'), 2)
+        self.assertNotIn(b"B-11 \xe2\x80\x94 Product A", response.data)
+        self.assertNotIn(b"B-22 AS \xe2\x80\x94 Product B", response.data)
+        self.assertNotIn(b'data-select-all="placeBatchList"', response.data)
+        self.assertNotIn(b'data-clear-selection="removeBatchList"', response.data)
+        self.assertEqual(response.data.count(b'class="dashboard-card-toggle"'), 1)
         self.assertIn(b'aria-label="Kaart inklappen"', response.data)
         self.assertIn(b"globalSearch.focus()", response.data)
 

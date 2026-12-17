@@ -32,7 +32,7 @@ def dashboard():
     )
 
 @dashboard_bp.route("/afterstorage/place", methods=["POST"])
-@permission_required("dashboard.view")
+@permission_required("test_catalog.view")
 def place_afterstorage():
     try:
         batch_count = service.place_afterstorage(
@@ -49,11 +49,11 @@ def place_afterstorage():
         flash(str(e), "error")
 
     return redirect(
-        url_for(".dashboard")
+        url_for("tests.afterstorage")
     )
 
 @dashboard_bp.route("/afterstorage/remove", methods=["POST"])
-@permission_required("dashboard.view")
+@permission_required("test_catalog.view")
 def remove_afterstorage():
     try:
         batch_count = service.remove_afterstorage(
@@ -69,5 +69,5 @@ def remove_afterstorage():
         flash(str(e), "error")
         
     return redirect(
-        url_for(".dashboard")
+        url_for("tests.afterstorage")
     )

@@ -8,7 +8,6 @@ class DashboardRepository:
         try:
             return {
                 "curability_schedule": self.get_curability_schedule(cursor),
-                "after_storage_schedule": self.get_after_storage_schedule(cursor),
                 "rheology": self.get_rheology_tasks(cursor),
                 "skinformation": self.get_skinformation_tasks(cursor),
                 "initial_tack": self.get_initial_tack_tasks(cursor),
@@ -66,9 +65,12 @@ class DashboardRepository:
 
         return cursor.fetchall()
 
-    def get_after_storage_schedule(self, cursor):
-        cursor.execute(
-            """
+    def get_after_storage_schedule(self):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """
             SELECT *
             FROM (
                 SELECT
@@ -94,9 +96,13 @@ class DashboardRepository:
                     samples.batch_nr,
                     products.product_name,
                     a.afterstorage_id,
-                    a.placed_in_oven_at + INTERVAL '28 days'
+                    a.placed_in_oven_at::date + INTERVAL '28 days'
                         AS due_date,
-                    'Remove from oven' AS action
+                    CASE
+                        WHEN a.placed_in_oven_at::date + INTERVAL '28 days' <= NOW()
+                            THEN 'Remove from oven'
+                        ELSE 'Upcoming removal'
+                    END AS action
                 FROM after_storage a
                 JOIN samples
                 ON samples.sample_id = a.sample_id
@@ -105,14 +111,14 @@ class DashboardRepository:
                 WHERE
                     a.placed_in_oven_at IS NOT NULL
                     AND a.removed_from_oven IS NULL
-                    AND a.placed_in_oven_at::date + INTERVAL '28 days'
-                        <= NOW()
             ) AS after_storage_schedule
-            ORDER BY due_date;
-            """
-        )
-
-        return cursor.fetchall()
+            ORDER BY due_date, sample_id;
+                """
+            )
+            return cursor.fetchall()
+        finally:
+            cursor.close()
+            connection.close()
 
     def get_rheology_tasks(self, cursor):
         cursor.execute(

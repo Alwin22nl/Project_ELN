@@ -1,5 +1,10 @@
 TEST_PAGES = [
     {
+        "name": "Afterstorage",
+        "endpoint": "tests.afterstorage",
+        "permission": "test_catalog.view",
+    },
+    {
         "name": "Rheologie",
         "endpoint": "rheology.rheology",
         "permission": "test.rheology",
