@@ -146,14 +146,46 @@ class BatchTestEligibilityTests(unittest.TestCase):
                 self.assertEqual({row[0] for row in dashboard if row[0] < 11 or 20 < row[0] < 41}, future_expected)
                 self.assertEqual({row[0] for row in page if row[0] < 11 or 20 < row[0] < 41}, future_expected)
 
-                dashboard_legacy = {12, 14} if test_id in (1, 3, 8, 9) else {11, 12, 14}
+                dashboard_legacy = {12, 14} if test_id in (1, 3, 5, 8, 9) else {11, 12, 14}
                 if test_id == 2:
                     dashboard_legacy.add(13)
-                if test_id == 5:
-                    dashboard_legacy.add(41)
-                page_legacy = {12, 14} if test_id in (1, 8, 9) else {11, 12, 14}
+                page_legacy = {12, 14} if test_id in (1, 5, 8, 9) else {11, 12, 14}
                 self.assertEqual({row[0] for row in dashboard if 10 < row[0] < 21 or row[0] > 40}, dashboard_legacy)
                 self.assertEqual({row[0] for row in page if 10 < row[0] < 21 or row[0] > 40}, page_legacy)
+
+    def test_tensile_excludes_unrequired_products_even_after_work_started(self):
+        self.db.execute("INSERT INTO product_test_requirements VALUES (2, 5, 2)")
+        self.db.executemany(
+            "INSERT INTO tensile_strength_preparation VALUES (?, '2020-01-01')",
+            [(1,), (2,), (21,), (22,), (41,), (42,)]
+        )
+        self.db.executemany(
+            "INSERT INTO tensile_specimen VALUES (?)",
+            [(2,), (22,), (42,)]
+        )
+        cursor = _QueryCursor()
+        DashboardRepository().get_tensile_tasks(cursor)
+        before_removal = {row[0]: row[4] for row in self._rows(cursor.query)}
+        self.assertEqual(before_removal[21], "Opmeten")
+        self.assertEqual(before_removal[22], "Testen")
+        self.assertEqual(before_removal[42], "Testen")
+        page_query = _page_query("tensile", TensileRepository, "get_samples_for_prep")
+        self.assertTrue({24, 44}.issubset({row[0] for row in self._rows(page_query)}))
+
+        self.db.execute(
+            "DELETE FROM product_test_requirements WHERE product_id = 2 AND test_type_id = 5"
+        )
+        dashboard = {row[0]: row[4] for row in self._rows(cursor.query)}
+        page = {row[0] for row in self._rows(page_query)}
+
+        self.assertEqual(dashboard[1], "Opmeten")
+        self.assertEqual(dashboard[2], "Testen")
+        self.assertTrue({21, 22, 24, 41, 42, 44}.isdisjoint(dashboard))
+        self.assertTrue({21, 22, 24, 41, 42, 44}.isdisjoint(page))
+        self.assertNotIn(11, dashboard)
+        self.assertNotIn(11, page)
+        self.assertIn(12, dashboard)
+        self.assertIn(12, page)
 
     def test_after_storage_dashboard_and_pages_follow_policy(self):
         for test_id, module, repository_class, page_method, dashboard_method in TEST_QUERIES:
