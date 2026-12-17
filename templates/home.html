@@ -86,64 +86,6 @@ Zettex ELN
 <br>
 <div class="dashboard-grid">
 
-    <!-- Rheology -->
-    {% if rheology and has_permission("test.rheology") %}
-    <div class="dashboard-card">
-        <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('rheology.rheology') }}">Rheologie</a></h2>
-            {{ dashboard_card_toggle() }}
-        </div>
-        <table>
-            <tr>
-                <th>Batch</th>
-                <th>Productie Datum</th>
-            </tr>
-
-            {% for row in rheology %}
-            <tr>
-                <td>{{ row.batch_nr }}</td>
-                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
-            </tr>
-            {% endfor %}
-
-            {% if rheology|length == 0 %}
-            <tr>
-                <td colspan="3">Geen rheologie test gepland</td>
-            </tr>
-            {% endif %}
-        </table>
-    </div>
-    {% endif %}
-
-    <!-- Skinformation -->
-    {% if skinformation and has_permission("test.skinformation") %}
-    <div class="dashboard-card">
-        <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('skinformation.skinformation') }}">Huidvorming</a></h2>
-            {{ dashboard_card_toggle() }}
-        </div>
-        <table>
-            <tr>
-                <th>Batch</th>
-                <th>Productie Datum</th>
-            </tr>
-
-            {% for row in skinformation %}
-            <tr>
-                <td>{{ row.batch_nr }}</td>
-                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
-            </tr>
-            {% endfor %}
-
-            {% if skinformation|length == 0 %}
-            <tr>
-                <td colspan="3">Geen huidvorming test gepland</td>
-            </tr>
-            {% endif %}
-        </table>
-    </div>
-    {% endif %}
-
     <!-- Tensile Strentgh-->
     {% if tensile and has_permission("test.tensile") %}
     <div class="dashboard-card">
@@ -270,64 +212,6 @@ Zettex ELN
     </div>
     {% endif %}
 
-    <!-- Initial Tack -->
-    {% if initial_tack and has_permission("test.initial_tack") %}
-    <div class="dashboard-card">
-        <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('initial_tack.initial_tack') }}">Initial Tack</a></h2>
-            {{ dashboard_card_toggle() }}
-        </div>
-        <table>
-            <tr>
-                <th>Batch</th>
-                <th>Productie Datum</th>
-            </tr>
-
-            {% for row in initial_tack %}
-            <tr>
-                <td>{{ row.batch_nr }}</td>
-                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
-            </tr>
-            {% endfor %}
-
-            {% if initial_tack|length == 0 %}
-            <tr>
-                <td colspan="3">geen Initial Tack test gepland</td>
-            </tr>
-            {% endif %}
-        </table>
-    </div>
-    {% endif %}
-
-    <!-- Density -->
-    {% if density and has_permission("test.density") %}
-    <div class="dashboard-card">
-        <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('density.density') }}">Dichtheid</a></h2>
-            {{ dashboard_card_toggle() }}
-        </div>
-        <table>
-            <tr>
-                <th>Batch</th>
-                <th>Productie Datum</th>
-            </tr>
-
-            {% for row in density %}
-            <tr>
-                <td>{{ row.batch_nr }}</td>
-                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
-            </tr>
-            {% endfor %}
-
-            {% if density|length == 0 %}
-            <tr>
-                <td colspan="3">geen Dichtheid test gepland</td>
-            </tr>
-            {% endif %}
-        </table>
-    </div>
-    {% endif %}
-    
     <!-- Adhesion -->
     {% if adhesion and has_permission("test.adhesion") %}
     <div class="dashboard-card">
@@ -411,6 +295,122 @@ Zettex ELN
         </table>
     </div>
     {% endif %}
+    <!-- Density -->
+    {% if density and has_permission("test.density") %}
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('density.density') }}">Dichtheid</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
+        <table>
+            <tr>
+                <th>Batch</th>
+                <th>Productie Datum</th>
+            </tr>
+
+            {% for row in density %}
+            <tr>
+                <td>{{ row.batch_nr }}</td>
+                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if density|length == 0 %}
+            <tr>
+                <td colspan="3">geen Dichtheid test gepland</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- Initial Tack -->
+    {% if initial_tack and has_permission("test.initial_tack") %}
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('initial_tack.initial_tack') }}">Initial Tack</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
+        <table>
+            <tr>
+                <th>Batch</th>
+                <th>Productie Datum</th>
+            </tr>
+
+            {% for row in initial_tack %}
+            <tr>
+                <td>{{ row.batch_nr }}</td>
+                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if initial_tack|length == 0 %}
+            <tr>
+                <td colspan="3">geen Initial Tack test gepland</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- Rheology -->
+    {% if rheology and has_permission("test.rheology") %}
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('rheology.rheology') }}">Rheologie</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
+        <table>
+            <tr>
+                <th>Batch</th>
+                <th>Productie Datum</th>
+            </tr>
+
+            {% for row in rheology %}
+            <tr>
+                <td>{{ row.batch_nr }}</td>
+                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if rheology|length == 0 %}
+            <tr>
+                <td colspan="3">Geen rheologie test gepland</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- Skinformation -->
+    {% if skinformation and has_permission("test.skinformation") %}
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h2><a href="{{ url_for('skinformation.skinformation') }}">Huidvorming</a></h2>
+            {{ dashboard_card_toggle() }}
+        </div>
+        <table>
+            <tr>
+                <th>Batch</th>
+                <th>Productie Datum</th>
+            </tr>
+
+            {% for row in skinformation %}
+            <tr>
+                <td>{{ row.batch_nr }}</td>
+                <td>{{ row.prod_date.strftime("%d-%m-%Y") }}</td>
+            </tr>
+            {% endfor %}
+
+            {% if skinformation|length == 0 %}
+            <tr>
+                <td colspan="3">Geen huidvorming test gepland</td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endif %}
+
 </div>
 
 <script>
@@ -432,5 +432,5 @@ document.addEventListener("click", function (event) {
 });
 
 </script>
- 
+
 {% endblock %}

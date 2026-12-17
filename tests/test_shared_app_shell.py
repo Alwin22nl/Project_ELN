@@ -85,6 +85,44 @@ class SharedAppShellTests(unittest.TestCase):
         self.assertIn(b'aria-label="Kaart inklappen"', response.data)
         self.assertIn(b"globalSearch.focus()", response.data)
 
+    def test_dashboard_card_order(self):
+        import app as app_module
+
+        class Row(dict):
+            def __getattr__(self, name):
+                return datetime(2026, 12, 1) if name.startswith("prod") else "x"
+
+        rows = [Row()]
+        keys = [
+            "rheology", "skinformation", "tensile", "shore_a", "curability",
+            "initial_tack", "density", "adhesion", "epdm_adhesion",
+        ]
+        context = {key: rows for key in keys}
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.dashboard.service.get_dashboard_context", return_value=context
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Alwin Bos"
+                session["role"] = "admin"
+            html = client.get("/").get_data(as_text=True)
+
+        links = [
+            "tensile.tensile", "shore_a.shore_a", "curability.curability",
+            "adhesion.adhesion", "epdm_adhesion.epdm_adhesion", "density.density",
+            "initial_tack.initial_tack", "rheology.rheology",
+            "skinformation.skinformation",
+        ]
+        from flask import url_for
+        with app_module.app.test_request_context():
+            hrefs = [url_for(link) for link in links]
+        positions = [html.index(f'<h2><a href="{href}">') for href in hrefs]
+        self.assertEqual(positions, sorted(positions))
+
     def test_app_theme_switching_restoration_and_user_isolation(self):
         browser = find_browser()
         if not browser:
