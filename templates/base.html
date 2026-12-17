@@ -360,6 +360,10 @@
             </div>
             <ul>
                 <li>
+                    The user menu with the colour scheme now closes when you
+                    click elsewhere on the page or press Escape.
+                </li>
+                <li>
                     The dashboard curability task card now shows only batches
                     ready for preparation, not measurement tasks.
                 </li>
@@ -749,6 +753,26 @@ document.addEventListener("DOMContentLoaded", function () {
                     );
                 }
             });
+        });
+    }
+
+    const userMenu = document.querySelector(".sidebar-user-menu");
+
+    if (userMenu) {
+        document.addEventListener("click", function (event) {
+            if (userMenu.open && !userMenu.contains(event.target)) {
+                userMenu.open = false;
+            }
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && userMenu.open) {
+                userMenu.open = false;
+                const summary = userMenu.querySelector("summary");
+                if (summary) {
+                    summary.focus();
+                }
+            }
         });
     }
 

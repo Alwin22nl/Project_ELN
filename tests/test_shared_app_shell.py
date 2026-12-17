@@ -280,6 +280,60 @@ window.addEventListener("load", async () => {
         self.assertIsNotNone(match, "Browser theme test did not finish")
         self.assertEqual(match.group(1), "passed")
 
+    def test_user_menu_closes_on_outside_click_and_escape(self):
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+
+        base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        scripts = re.findall(r"<script>(.*?)</script>", base, re.DOTALL)
+        picker = next(script for script in scripts if "const themeOptions" in script)
+        fixture = """
+<!doctype html>
+<html data-sidebar-theme-user="17"><body>
+<details class="sidebar-user-menu" open>
+  <summary>User</summary>
+  <button data-sidebar-theme-option="blue">Blue</button>
+  <button data-sidebar-theme-option="pink">Pink</button>
+</details>
+<p id="elsewhere">Elsewhere</p>
+<script>PICKER_SCRIPT</script>
+<script>
+window.addEventListener("load", () => {
+    const menu = document.querySelector(".sidebar-user-menu");
+    const check = (condition, message) => { if (!condition) throw new Error(message); };
+    try {
+        document.querySelector('[data-sidebar-theme-option="pink"]').click();
+        check(menu.open, "closed after choosing a colour");
+        document.getElementById("elsewhere").click();
+        check(!menu.open, "outside click did not close");
+        menu.open = true;
+        document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape"}));
+        check(!menu.open, "Escape did not close");
+        document.body.dataset.testResult = "passed";
+    } catch (error) {
+        document.body.dataset.testResult = "failed: " + error.message;
+    }
+});
+</script></body></html>
+""".replace("PICKER_SCRIPT", picker)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "menu.html"
+            path.write_text(fixture, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking",
+                    "--user-data-dir=" + str(Path(directory) / "profile"),
+                    "--virtual-time-budget=3000", "--dump-dom", path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        match = re.search(r'<body[^>]*data-test-result="([^"]*)"', result.stdout)
+        self.assertIsNotNone(match, "Browser menu test did not finish")
+        self.assertEqual(match.group(1), "passed")
+
 
 if __name__ == "__main__":
     unittest.main()
