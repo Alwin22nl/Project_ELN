@@ -347,26 +347,18 @@ class DashboardRepository:
                 ON tensile_strength.sample_id = samples.sample_id
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
-                    AND (
-                        NOT samples.use_updated_test_eligibility
-                        OR EXISTS (
-                            SELECT 1
-                            FROM product_test_requirements ptr
-                            WHERE ptr.product_id = samples.product_id
-                            AND ptr.test_type_id = 5
-                        )
-                    )
-                    AND (
-                        samples.batch_sequence = 1
-                        OR MOD(
-                            samples.batch_sequence,
-                            (
-                                SELECT frequency
-                                FROM product_test_requirements
-                                WHERE product_id = samples.product_id
-                                AND test_type_id = 5
+                    AND EXISTS (
+                        SELECT 1
+                        FROM product_test_requirements ptr
+                        WHERE ptr.product_id = samples.product_id
+                        AND ptr.test_type_id = 5
+                        AND (
+                            MOD(samples.batch_sequence, ptr.frequency) = 0
+                            OR (
+                                samples.use_updated_test_eligibility
+                                AND samples.batch_sequence = 1
                             )
-                        ) = 0
+                        )
                     )
             ) tensile_tasks
             WHERE action IS NOT NULL        
