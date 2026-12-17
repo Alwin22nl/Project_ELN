@@ -280,6 +280,49 @@ window.addEventListener("load", async () => {
         self.assertIsNotNone(match, "Browser theme test did not finish")
         self.assertEqual(match.group(1), "passed")
 
+    def test_mix_batch_table_panel_matches_register_panel_height(self):
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+
+        css = (ROOT / "Static" / "style.css").read_text(encoding="utf-8")
+        rows = "".join(f"<tr><td>B-{i}</td><td>x</td></tr>" for i in range(80))
+        fixture = f"""
+<!doctype html>
+<html><head><style>{css}</style></head><body>
+<div class="container batch-management-layout mix-batch-layout">
+  <section class="left-panel"><div style="height:900px">Register</div></section>
+  <section class="right-panel"><h2>Laatste</h2>
+    <div class="mix-batch-table-wrap"><table class="mix-batch-table"><tbody>{rows}</tbody></table></div>
+  </section>
+</div>
+<script>
+window.addEventListener("load", () => {{
+    const left = document.querySelector(".left-panel").getBoundingClientRect().height;
+    const right = document.querySelector(".right-panel").getBoundingClientRect().height;
+    const wrap = document.querySelector(".mix-batch-table-wrap");
+    const ok = Math.abs(left - right) < 1 && wrap.scrollHeight > wrap.clientHeight;
+    document.body.dataset.testResult = ok ? "passed" : "failed: " + left + " vs " + right;
+}});
+</script></body></html>
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "mix.html"
+            path.write_text(fixture, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking", "--window-size=1400,1000",
+                    "--user-data-dir=" + str(Path(directory) / "profile"),
+                    "--virtual-time-budget=3000", "--dump-dom", path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        match = re.search(r'<body[^>]*data-test-result="([^"]*)"', result.stdout)
+        self.assertIsNotNone(match, "Browser layout test did not finish")
+        self.assertEqual(match.group(1), "passed")
+
     def test_user_menu_closes_on_outside_click_and_escape(self):
         browser = find_browser()
         if not browser:

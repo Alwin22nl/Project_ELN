@@ -996,6 +996,21 @@ body {
     overflow: auto;
 }
 
+@media (min-width: 961px) {
+    .mix-batch-layout .right-panel {
+        display: flex;
+        flex-direction: column;
+        contain: size;
+        min-height: 400px;
+    }
+
+    .mix-batch-layout .mix-batch-table-wrap {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+    }
+}
+
 .mix-batch-filter {
     display: flex;
     flex-wrap: wrap;
