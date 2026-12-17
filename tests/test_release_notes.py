@@ -35,6 +35,7 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertIn(b"dedicated Karl-Fischer page", response.data)
         self.assertIn(b"The afterstorage schedule has moved from the dashboard", response.data)
+        self.assertIn(b"The dashboard curability task card now shows only batches", response.data)
         self.assertIn(b"sidebar colour now also themes the main app", response.data)
         self.assertIn(b"Initial weight accepts addition expressions", response.data)
         self.assertIn(b"Initial-weight calculations are saved with new mix-batches", response.data)

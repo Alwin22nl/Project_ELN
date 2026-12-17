@@ -517,7 +517,7 @@ class DashboardRepository:
                         AND ptr.test_type_id = 2
                     )
             ) curability_measure_tasks
-            WHERE action IS NOT NULL
+            WHERE action = 'Inzetten'
             UNION ALL
             SELECT *
             FROM
@@ -552,7 +552,7 @@ class DashboardRepository:
                 WHERE
                 after_storage.removed_from_oven IS NOT NULL
                 ) curability_as_tasks 
-                WHERE action IS NOT NULL
+                WHERE action = 'Inzetten'
             ORDER BY prod_date, sample_id
             LIMIT 25;
             """
