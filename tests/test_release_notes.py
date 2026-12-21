@@ -40,6 +40,7 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn(b"The dashboard cards are reordered", response.data)
         self.assertIn(b"The test overview has redesigned cards", response.data)
         self.assertIn(b"A persistent notification highlights afterstorage batches", response.data)
+        self.assertIn(b"Tensile results can be saved without T50 or T100 values", response.data)
         self.assertIn(b"sidebar colour now also themes the main app", response.data)
         self.assertIn(b"Initial weight accepts addition expressions", response.data)
         self.assertIn(b"Initial-weight calculations are saved with new mix-batches", response.data)

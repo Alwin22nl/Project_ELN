@@ -1,4 +1,5 @@
 from datetime import datetime
+from math import isfinite
 
 from models.tensile import TensilePrep, TensileMeasure, TensileTest
 from services.limit_processing_service import get_limit_processing_service
@@ -78,7 +79,7 @@ class TensileService:
         self.repository.add_specimens(specimens)
 
     def submit_test_result(self, form, operator_id):
-        sample_id = form["sample_id"]
+        sample_id = form.get("sample_id", "")
         specimen_ids = form.getlist("specimen_id[]")
         remarks = form.getlist("remark[]")
 
@@ -86,6 +87,25 @@ class TensileService:
         t_100s = form.getlist("t_100[]")
         t_maxs = form.getlist("t_max[]")
         e_maxs = form.getlist("e_max[]")
+
+        if not sample_id or not specimen_ids:
+            raise ValueError("Selecteer een batch met proefstukken.")
+        if any(len(values) != len(specimen_ids) for values in (
+            t_50s, t_100s, t_maxs, e_maxs
+        )):
+            raise ValueError("De meetwaarden komen niet overeen met de proefstukken.")
+
+        def parse_measurement(value: str, name: str) -> float:
+            value = value.strip()
+            if not value:
+                raise ValueError(f"{name} is verplicht voor elk proefstuk.")
+            try:
+                number = float(value)
+            except ValueError:
+                raise ValueError(f"Voer een geldige waarde in voor {name}.") from None
+            if not isfinite(number):
+                raise ValueError(f"Voer een geldige waarde in voor {name}.")
+            return number
 
         if self.repository.tensile_test_exists(sample_id):
             raise ValueError("Resultaat voor deze batch bestaat al!")
@@ -98,10 +118,10 @@ class TensileService:
                 specimen_id=int(specimen_ids[i]),
                 remark=remarks[i] if i < len(remarks) else "",
 
-                t_50=float(t_50s[i]),
-                t_100=float(t_100s[i]),
-                t_max=float(t_maxs[i]),
-                e_max=float(e_maxs[i],)
+                t_50=parse_measurement(t_50s[i], "T50") if t_50s[i].strip() else None,
+                t_100=parse_measurement(t_100s[i], "T100") if t_100s[i].strip() else None,
+                t_max=parse_measurement(t_maxs[i], "T max"),
+                e_max=parse_measurement(e_maxs[i], "E max")
             )
 
             results.append(result)
