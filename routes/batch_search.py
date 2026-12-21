@@ -1,5 +1,6 @@
 from flask import (
     Blueprint,
+    flash,
     render_template,
     request
 )
@@ -7,7 +8,7 @@ from flask import (
 from helper import permission_required_any
 
 from repositories.batch_search_repository import BatchSearchRepository
-from services.batch_search_service import BatchSearchService
+from services.batch_search_service import AmbiguousMixBatchError, BatchSearchService
 
 batch_search_bp = Blueprint(
     "batch_search",
@@ -28,12 +29,15 @@ def batch_search():
 
     if request.method == "POST":
         batch_nr = request.form["batch_nr"].strip()
-        (
-            batch,
-            batches,
-            results,
-            remarks
-        ) = service.search_batch(batch_nr)
+        try:
+            (
+                batch,
+                batches,
+                results,
+                remarks
+            ) = service.search_batch(batch_nr)
+        except AmbiguousMixBatchError as error:
+            flash(str(error), "error")
 
     return render_template(
         "batch_search.html",

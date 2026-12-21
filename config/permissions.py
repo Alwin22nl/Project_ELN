@@ -9,6 +9,15 @@ PERMISSION_GROUPS = (
         ),
     },
     {
+        "label": "Karl-Fischer",
+        "permissions": (
+            {
+                "key": "karl_fischer.manage",
+                "label": "Karl-Fischer registreren en beheren"
+            },
+        ),
+    },
+    {
         "label": "Testen",
         "permissions": (
             {"key": "test_catalog.view", "label": "Testoverzicht bekijken"},
@@ -68,6 +77,7 @@ POST_LOGIN_DESTINATIONS = (
     ("batch_search.quick", "batch_search.batch_search"),
     ("test_catalog.view", "tests.tests"),
     ("batches.manage", "sample.sample"),
+    ("karl_fischer.manage", "sample.mix_batches"),
     ("products.view", "product.products"),
     ("products.manage", "product.products"),
     ("results.view", "overview.overview_page"),

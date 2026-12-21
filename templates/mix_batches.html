@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block title %}
+Karl-Fischer
+{% endblock %}
+
+{% block content %}
+<h1>Karl-Fischer</h1>
+<div class="container batch-management-layout mix-batch-layout">
+    <section class="left-panel" aria-label="Masterbatchregistratie">
+        <h2>Registreer Mix-batch</h2>
+
+        <form
+            id="mix-batch-form"
+            action="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
+            method="POST"
+            data-draft-url="{{ url_for('sample.save_mix_batch_draft') }}"
+            data-draft-conflict="{{ 'true' if draft_conflict else 'false' }}"
+        >
+            <input type="hidden" name="draft_revision" value="{{ draft_revision }}">
+            <p id="mix-draft-status" role="status" aria-live="polite">
+                {% if draft_conflict %}Het concept is door iemand anders gewijzigd.{% endif %}
+            </p>
+            <a href="{{ url_for('sample.mix_batches', product_id=selected_product_id) }}"
+               id="mix-draft-reload" {% if not draft_conflict %}hidden{% endif %}>
+                Pagina opnieuw laden
+            </a>
+            <noscript>
+                Automatisch opslaan van het concept vereist JavaScript.
+            </noscript>
+            <label for="mix-batch-number">Mix-batchnummer</label>
+            <input
+                id="mix-batch-number"
+                type="text"
+                name="batch_nr"
+                maxlength="20"
+                value="{{ mix_form_data.get('batch_nr', '') }}"
+                required
+            >
+
+            <label for="mix-product">Product</label>
+            <select id="mix-product" name="product_id" required>
+                {% set product_match = namespace(found=false) %}
+                <option
+                    value=""
+                    {% if not mix_form_data.get('product_id') %}selected{% endif %}
+                >Selecteer product...</option>
+                {% for product in products %}
+                {% if mix_form_data.get('product_id') == product.product_id|string %}
+                    {% set product_match.found = true %}
+                {% endif %}
+                <option
+                    value="{{ product.product_id }}"
+                    {% if mix_form_data.get('product_id') == product.product_id|string %}selected{% endif %}
+                >{{ product.product_name }}</option>
+                {% endfor %}
+                {% if mix_form_data.get('product_id') and not product_match.found %}
+                <option value="{{ mix_form_data.get('product_id') }}" data-stale="true" selected>
+                    Product {{ mix_form_data.get('product_id') }} (niet meer beschikbaar)
+                </option>
+                {% endif %}
+            </select>
+
+            <label for="mix-date">Mixdatum</label>
+            <input
+                id="mix-date"
+                type="date"
+                name="mix_date"
+                value="{{ mix_form_data.get('mix_date', '') }}"
+                required
+            >
+
+            <label for="initial-weight">Begingewicht (kg)</label>
+            <input
+                id="initial-weight"
+                type="text"
+                name="initial_weight_kg"
+                value="{{ mix_form_data.get('initial_weight_kg', '') }}"
+                aria-describedby="initial-weight-help initial-weight-error"
+                required
+            >
+            <input
+                id="initial-weight-expression"
+                type="hidden"
+                name="initial_weight_expression"
+                value="{{ mix_form_data.get('initial_weight_expression', '') }}"
+            >
+            <small id="initial-weight-help" class="form-help">
+            </small>
+            <small id="initial-weight-error" class="form-help" role="alert"></small>
+
+            <label for="initial-vtmo">Initiële VTMO (kg)</label>
+            <input
+                id="initial-vtmo"
+                type="number"
+                name="initial_vtmo_kg"
+                min="0"
+                step="any"
+                value="{{ mix_form_data.get('initial_vtmo_kg', '0') }}"
+                required
+            >
+            <small class="form-help">
+                Initiele VTMO ook meenemen in het begingewicht!
+            </small>
+            <br>
+            <br>
+            <label for="moisture-ppm">Vochtgehalte (ppm)</label>
+            <input
+                id="moisture-ppm"
+                type="number"
+                name="moisture_ppm"
+                min="0"
+                step="any"
+                value="{{ mix_form_data.get('moisture_ppm', '') }}"
+                required
+            >
+
+            <label for="vtmo-amount">Toe te voegen VTMO (kg)</label>
+            <output id="vtmo-amount" class="mix-calculation-value">
+                Vul gewicht en vochtgehalte in
+            </output>
+
+            <label for="mix-remark">Opmerking</label>
+            <textarea
+                id="mix-remark"
+                name="remark"
+                class="remark-input"
+            >{{ mix_form_data.get('remark', '') }}</textarea>
+
+            <button type="submit">Mix-batch opslaan</button>
+        </form>
+    </section>
+
+    <section class="right-panel" aria-label="Geregistreerde masterbatches">
+        <h2>Laatste Mix-batches</h2>
+        <form
+            class="mix-batch-filter"
+            action="{{ url_for('sample.mix_batches') }}"
+            method="GET"
+        >
+            <label for="mix-product-filter">Filter op product</label>
+            <select id="mix-product-filter" name="product_id">
+                <option
+                    value=""
+                    {% if selected_product_id is none %}selected{% endif %}
+                >Alle producten</option>
+                {% for product in products %}
+                <option
+                    value="{{ product.product_id }}"
+                    {% if selected_product_id == product.product_id %}selected{% endif %}
+                >{{ product.product_name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        <div class="mix-batch-table-wrap">
+            <table class="mix-batch-table">
+                <thead>
+                    <tr>
+                        <th>Mix-batch</th>
+                        <th>Product</th>
+                        <th>Mixdatum</th>
+                        <th>Begingewicht (kg)</th>
+                        <th>Initiële VTMO (kg)</th>
+                        <th>Vocht (ppm)</th>
+                        <th>Toe te voegen VTMO (kg)</th>
+                        <th>VTMO totaal (kg)</th>
+                        <th>Nieuw totaal (kg)</th>
+                        <th>Gekoppelde testbatches</th>
+                        <th>Opmerking</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mix_batch in mix_batches %}
+                    <tr>
+                        <td>{{ mix_batch.batch_nr }}</td>
+                        <td>{{ mix_batch.product_name }}</td>
+                        <td>{{ mix_batch.mix_date.strftime("%d-%m-%Y") }}</td>
+                        <td>{{ mix_batch.initial_weight_kg }}</td>
+                        <td>{{ mix_batch.initial_vtmo_kg }}</td>
+                        <td>{{ mix_batch.moisture_ppm }}</td>
+                        <td>
+                            {{ mix_batch.vtmo_kg if mix_batch.vtmo_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>
+                            {{ mix_batch.total_vtmo_kg if mix_batch.total_vtmo_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>
+                            {{ mix_batch.new_total_weight_kg if mix_batch.new_total_weight_kg is not none else "Nog niet berekend" }}
+                        </td>
+                        <td>{{ mix_batch.linked_batch_numbers or "Geen" }}</td>
+                        <td>{{ mix_batch.remark or "—" }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="11">Geen Mix-batches gevonden voor deze selectie.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const weightInput = document.getElementById("initial-weight");
+    const weightExpressionInput = document.getElementById("initial-weight-expression");
+    const weightError = document.getElementById("initial-weight-error");
+    const moistureInput = document.getElementById("moisture-ppm");
+    const vtmoOutput = document.getElementById("vtmo-amount");
+    const mixForm = weightInput.form;
+    let weightExpression = weightExpressionInput.value || weightInput.value;
+    let weightDirty = false;
+
+    function calculateWeight(expression) {
+        const text = expression.trim();
+        const plainNumber = /^(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i;
+        if (plainNumber.test(text)) {
+            const value = text.replace(",", ".");
+            const numericValue = Number(value);
+            return Number.isFinite(numericValue) && numericValue > 0 ? value : null;
+        }
+
+        const terms = text.replace(/^=\s*/, "").split("+").map(term => term.trim());
+        const decimalNumber = /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/;
+        if (!terms.every(term => decimalNumber.test(term))) {
+            return null;
+        }
+
+        const parts = terms.map(term => {
+            const [whole, fraction = ""] = term.replace(",", ".").split(".");
+            return {whole: whole || "0", fraction};
+        });
+        const scale = parts.reduce(
+            (maximum, part) => Math.max(maximum, part.fraction.length),
+            0
+        );
+        const total = parts.reduce(
+            (sum, part) => sum + BigInt(part.whole + part.fraction.padEnd(scale, "0")),
+            0n
+        );
+        let digits = total.toString().padStart(scale + 1, "0");
+        if (scale > 0) {
+            digits = `${digits.slice(0, -scale)}.${digits.slice(-scale)}`
+                .replace(/\.?0+$/, "");
+        }
+        const numericValue = Number(digits);
+        return Number.isFinite(numericValue) && numericValue > 0 ? digits : null;
+    }
+
+    function setWeightValidity(value, showError) {
+        const error = value === null
+            ? "Vul een geldig positief gewicht of een geldige optelsom in."
+            : "";
+        weightInput.setCustomValidity(error);
+        weightError.textContent = showError ? error : "";
+        if (showError && error) {
+            weightInput.setAttribute("aria-invalid", "true");
+        } else {
+            weightInput.removeAttribute("aria-invalid");
+        }
+    }
+
+    function confirmWeight() {
+        const value = calculateWeight(weightExpression);
+        setWeightValidity(value, true);
+        if (value === null) {
+            weightDirty = true;
+            updateCalculation();
+            return false;
+        }
+        weightInput.value = value;
+        weightExpressionInput.value = weightExpression;
+        weightDirty = false;
+        updateCalculation();
+        return true;
+    }
+
+    function updateCalculation() {
+        const weight = Number(weightInput.value);
+        const moisture = Number(moistureInput.value);
+        if (
+            weightDirty
+            || !weightInput.value
+            || !moistureInput.value
+            || !Number.isFinite(weight)
+            || !Number.isFinite(moisture)
+            || weight <= 0
+            || moisture < 0
+        ) {
+            vtmoOutput.textContent = "Vul gewicht en vochtgehalte in";
+            return;
+        }
+
+        const rawVtmo = 0.0000054815 * (moisture + 500) * weight;
+        const vtmo = Math.round(rawVtmo * 2) / 2;
+        vtmoOutput.textContent = vtmo.toFixed(1);
+    }
+
+    weightInput.addEventListener("focus", function () {
+        weightInput.value = weightExpression;
+    });
+    weightInput.addEventListener("input", function () {
+        weightExpression = weightInput.value;
+        weightExpressionInput.value = weightExpression;
+        weightDirty = true;
+        setWeightValidity(calculateWeight(weightExpression), false);
+        updateCalculation();
+    });
+    weightInput.addEventListener("blur", confirmWeight);
+    // Blur before the wheel's default action so it scrolls rather than changing the value.
+    moistureInput.addEventListener("wheel", function () {
+        if (document.activeElement === moistureInput) {
+            moistureInput.blur();
+        }
+    }, {passive: false});
+    mixForm.addEventListener("submit", function (event) {
+        if (!confirmWeight()) {
+            event.preventDefault();
+            weightInput.reportValidity();
+        }
+    });
+    moistureInput.addEventListener("input", updateCalculation);
+    if (weightInput.value) {
+        confirmWeight();
+    }
+    updateCalculation();
+});
+</script>
+<script src="{{ url_for('static', filename='js/mix_batch_draft.js') }}"></script>
+{% endblock %}

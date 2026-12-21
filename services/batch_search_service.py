@@ -1,15 +1,37 @@
+class AmbiguousMixBatchError(ValueError):
+    pass
+
+
 class BatchSearchService:
 
     def __init__(self, repository):
         self.repository = repository
 
     def search_batch(self, batch_nr):
+        mix_batches = self.repository.get_mix_batches(batch_nr)
+        if len(mix_batches) > 1:
+            raise AmbiguousMixBatchError(
+                "Meerdere mix-batches hebben hetzelfde nummer met verschillende "
+                "hoofdletters. Neem contact op met de beheerder."
+            )
 
-        batches = self.repository.get_batch_group(
-            batch_nr
-        )
+        mix_batch = mix_batches[0] if mix_batches else None
+
+        if mix_batch:
+            batches = self.repository.get_batch_group(
+                batch_nr, mix_batch_id=mix_batch["mix_batch_id"]
+            )
+        else:
+            batches = self.repository.get_batch_group(batch_nr)
 
         if not batches:
+            if mix_batch:
+                return {
+                    "batch_nr": mix_batch["batch_nr"],
+                    "product_name": mix_batch["product_name"],
+                    "mix_batch": mix_batch,
+                    "matched_count": 0,
+                }, [], [], []
             return None, [], [], []
 
         sample_ids = [
@@ -137,6 +159,9 @@ class BatchSearchService:
             "matched_count":
                 len(batches)
         }
+
+        if mix_batch:
+            batch_summary["mix_batch"] = mix_batch
 
         return (
             batch_summary,

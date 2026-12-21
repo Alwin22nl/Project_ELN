@@ -34,8 +34,8 @@
 /* Table */
 
 .limit-exceedances-table-wrapper {
-    background: white;
-    border: 1px solid #e5e7eb;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 8px;
 
     overflow-x: auto;
@@ -57,13 +57,13 @@
 }
 
 .limit-exceedances-table th {
-    background: #f9fafb;
+    background: var(--app-table-header);
     font-weight: 600;
     white-space: nowrap;
 }
 
 .limit-exceedances-table tbody tr:hover {
-    background: #f9fafb;
+    background: var(--app-hover);
 }
 
 .limit-exceedances-table tbody tr:last-child td {
@@ -118,8 +118,8 @@
 .limit-exceedances-empty {
     padding: 36px;
 
-    background: white;
-    border: 1px solid #e5e7eb;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 8px;
 
     text-align: center;

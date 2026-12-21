@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Optional
 
 @dataclass
 class TensilePrep:
@@ -32,7 +33,7 @@ class TensileTest:
     specimen_id: int
     remark: str
 
-    t_50: float
-    t_100: float
+    t_50: Optional[float]
+    t_100: Optional[float]
     t_max: float
     e_max: float

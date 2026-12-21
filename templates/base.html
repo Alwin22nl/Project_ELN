@@ -36,7 +36,7 @@
                     }
                 } catch (error) {
                     console.error(
-                        "Sidebarkleurvoorkeur kon niet worden geladen:",
+                        "Kleurvoorkeur kon niet worden geladen:",
                         error
                     );
                 }
@@ -74,6 +74,15 @@
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg>
                     <span>Batches</span>
+                </a>
+                {% endif %}
+                {% if has_permission("karl_fischer.manage") %}
+                <a
+                    class="nav-link {% if request.endpoint == 'sample.mix_batches' %}active{% endif %}"
+                    href="{{ url_for('sample.mix_batches') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C9.4 6.6 6 10.2 6 14a6 6 0 0 0 12 0c0-3.8-3.4-7.4-6-11Z"/></svg>
+                    <span>Karl-Fischer</span>
                 </a>
                 {% endif %}
                 {% if has_permission("test_catalog.view") %}
@@ -209,10 +218,10 @@
                                 <div
                                     class="sidebar-theme-picker"
                                     role="group"
-                                    aria-label="Kleurenschema zijbalk"
+                                    aria-label="Kleurenschema app"
                                 >
                                     <span class="sidebar-theme-picker-title">
-                                        Kleurenschema zijbalk
+                                        Kleurenschema app
                                     </span>
                                     <button
                                         type="button"
@@ -267,11 +276,35 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.10.7
+                        v0.11.0
                     </button>
                 </div>
             </nav>
             <div class="app-main">
+                <svg class="app-background-waves" aria-hidden="true" focusable="false"
+                     viewBox="0 0 1143 708" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="app-wave-top" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="var(--app-wave)" stop-opacity=".20"/>
+                            <stop offset="1" stop-color="var(--app-wave)" stop-opacity=".02"/>
+                        </linearGradient>
+                        <linearGradient id="app-wave-bottom" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0" stop-color="var(--app-wave)" stop-opacity="0"/>
+                            <stop offset=".65" stop-color="var(--app-wave)" stop-opacity=".22"/>
+                        </linearGradient>
+                        <linearGradient id="app-wave-fade" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset=".44" stop-color="white" stop-opacity="0"/>
+                            <stop offset=".82" stop-color="white" stop-opacity="1"/>
+                        </linearGradient>
+                        <mask id="app-wave-top-mask" maskContentUnits="userSpaceOnUse">
+                            <rect width="1143" height="708" fill="url(#app-wave-fade)"/>
+                        </mask>
+                    </defs>
+                    <path class="app-wave-top" fill="url(#app-wave-top)" mask="url(#app-wave-top-mask)"
+                          d="M 510 36 C 650 48 686 113 812 106 C 925 99 1003 11 1143 52 L 1143 156 C 1043 157 948 88 812 106 C 686 123 635 68 510 36 Z"/>
+                    <path class="app-wave-bottom" fill="url(#app-wave-bottom)"
+                          d="M 650 708 C 800 655 977 635 1143 678 L 1143 708 Z"/>
+                </svg>
                 <header class="topbar">
                     {% if has_permission("batch_search.quick") %}
                     <form
@@ -289,8 +322,9 @@
                         >
                         <kbd>Ctrl + K</kbd>
                     </form>
+                    {% endif %}
                     <div class="topbar-actions">
-                        {% if session.get("user_id") %}
+                        {% if session.get("user_id") and (has_permission("batch_search.quick") or has_permission("test_catalog.view")) %}
                             <div class="topbar-notifications">
                                 <button
                                     type="button"
@@ -329,7 +363,6 @@
                             </div>
                         {% endif %}
                     </div>
-                    {% endif %}
                 </header>
                 <main class="content">
                     <div class="page">
@@ -345,7 +378,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.10.7</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.11.0</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -357,133 +390,98 @@
             </div>
             <ul>
                 <li>
-                    Tensile dashboard and preparation eligibility now require a product
-                    tensile requirement and follow the Hardheid dashboard frequency rule,
-                    including for existing batches.
-                </li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.6</h2>
-            </div>
-            <ul>
-                <li>
-                    Adhesion and EPDM Adhesion preparation now require a selected
-                    preparation date.
+                    Tensile results can be saved without T50 or T100 values;
+                    limit checks use the available measurements.
                 </li>
                 <li>
-                    Tensile and Hardheid preparation now use date-only entry.
-                    All four preparations save the selected date with the current time.
+                    A persistent notification highlights afterstorage batches
+                    ready to leave the oven until their removal is registered.
                 </li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.5</h2>
-            </div>
-            <ul>
-                    <li>
-                        Product Overview batches are ordered by production date,
-                        with the oldest first. The Average row remains at the top.
-                    </li>
-                    <li>
-                        Product Overview result details stay within the screen and
-                        can be scrolled when they are too long to fit.
-                    </li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.4</h2>
-            </div>
-            <ul>
-                    <li>
-                        The dashboard Curability task list is now ordered by action
-                        (Inzetten first, then Opmeten), then by production date.
-                    </li>
-                    <li>
-                        Dashboard tensile tasks are ordered Opmeten, Testen, then Inzetten;
-                        Hardheid tasks are ordered Testen, then Inzetten. Within each action,
-                        the oldest production dates appear first.
-                    </li>
-                    <li>
-                        Adhesion and EPDM Adhesion tests can be saved with unavailable
-                        substrates left blank. At least one result is required, and saving
-                        marks the test as complete.
-                    </li>
-                    <li>
-                        The batch registration table now marks batches requiring After Storage
-                        instead of showing the testing status.
-                    </li>
-                    <li>
-                        New batches follow their product's test requirements and frequency
-                        for initial and After Storage tests. The first batch and each
-                        frequency-matching batch are eligible; existing batches keep their
-                        previous eligibility rules.
-                    </li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.3</h2>
-            </div>
-            <ul>
-                    <li>
-                        Pressing Enter now moves to the next form field instead
-                        of submitting; forms save only when their submit button
-                        is explicitly activated. Login behavior is unchanged.
-                    </li>
-                    <li>
-                        Curability temperature and RH fields insert “ ± ”
-                        when Space is pressed.
-                    </li>
-                    <li>
-                        Curability repeats use a separate page with an eligible-batch dropdown.
-                        Choose the stage to repeat, enter a reason and start time, and retain
-                        attempt history. Saved results cannot be repeated.
-                    </li>
-                    <li>
-                        Active 24-hour and 7-day Curability stages can be discarded and
-                        re-prepared independently; discard details are recorded separately
-                        from physical removal.
-                    </li>
-                    <li>
-                        A compact inline button lets technicians mark due Curability stages as
-                        uitgehaald from the dashboard; the schedule refreshes after removal.
-                    </li>
-                    <li>
-                        Dashboard task sections refresh automatically every 30 seconds; the
-                        After Storage section and its form state are preserved.
-                    </li>
-                    <li>
-                        Huidvorming measurements are automatically saved as a technician-specific
-                        draft. Resume from the dashboard, with the timer continuing while away.
-                    </li>
-            </ul>
-            <div class="release-notes-header">
-                    <h2>Release notes — v0.10.2</h2>
-            </div>
-            <ul>
-                <li>Standardized displayed labels for temperature, humidity, skin formation, and viscosity in Dutch.</li>
-                <li>Renamed the Shore A test to Hardheid across the overview, preparation, and results pages.</li>
-                <li>Density testing now uses a fixed 50 ml volume; manual volume entry was removed.</li>
-                <li>Moved the Huidvorming timer into the page header to keep it clear of the test fields.</li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.1</h2>
-            </div>
-            <ul>
-                <li>Removed searchbar and notifications while not logged in</li>
-                <li>Fixed a bug where after changing a password, an error is thrown</li>
-                <li>Revised the roles and permissions to be serversided</li>
-                <li>Fixed an issue where roles that dont have permission for the dashboard got an error</li>
-                <li>Fixed an error where double conformation messages where shown</li>
-            </ul>
-            <div class="release-notes-header">
-                <h2>Release notes — v0.10.0</h2>
-            </div>
-            <ul>
-                <li>Complete modernization of the ELN interface.</li>
-                <li>Redesigned sidebar and navigation.</li>
-                <li>Updated dashboard layout and styling.</li>
-                <li>Improved tables, forms, and buttons.</li>
-                <li>More consistent visual design across pages.</li>
-                <li>Added Foldable dashboard cards</li>
-                <li>Added personalised colour schemes</li>
-                <li>Changed Limietoverschrijdingen to Uitschieters</li>
+                <li>
+                    The test overview has redesigned cards, and a themed
+                    background pattern now appears throughout the app.
+                </li>
+                <li>
+                    The dashboard cards are reordered: Tensile, Hardness,
+                    Curability, Adhesion, EPDM adhesion, Density, Initial tack,
+                    Rheology and Skinformation.
+                </li>
+                <li>
+                    The user menu with the colour scheme now closes when you
+                    click elsewhere on the page or press Escape.
+                </li>
+                <li>
+                    The dashboard curability task card now shows only batches
+                    ready for preparation, not measurement tasks.
+                </li>
+                <li>
+                    The afterstorage schedule has moved from the dashboard to
+                    Tests, with upcoming oven removals shown alongside ready batches.
+                </li>
+                <li>
+                    The selected sidebar colour now also themes the main app,
+                    including backgrounds, surfaces and accents.
+                </li>
+                <li>
+                    Added a dedicated Karl-Fischer page for registering mix
+                    batches and reviewing recent results, accessible through
+                    the water-droplet navigation icon.
+                </li>
+                <li>
+                    Mix-batch registration records the batch number, product,
+                    mix date, initial weight, initial VTMO, moisture (ppm),
+                    and remarks.
+                </li>
+                <li>
+                    Initial weight accepts addition expressions, shows their total
+                    when leaving the field, and restores the expression for editing.
+                </li>
+                <li>
+                    Initial-weight calculations are saved with new mix-batches
+                    and can be viewed with their totals in batch search.
+                    Calculations for older mix-batches are unavailable.
+                </li>
+                <li>
+                    Mix-batch corrections can be requested and reviewed through
+                    the change-request workflow, with recalculated VTMO totals.
+                </li>
+                <li>
+                    Karl-Fischer registration automatically saves a shared draft,
+                    restores it on reopening, and warns about conflicting edits.
+                    The draft clears when the form is cleared or registration succeeds.
+                </li>
+                <li>
+                    VTMO to add is calculated from the moisture and initial
+                    weight, rounded to the nearest 0.5 kg. The page also shows
+                    total VTMO and the new total weight.
+                </li>
+                <li>
+                    Initial VTMO is included in total VTMO but is not added
+                    again to the weight, because it is already part of the
+                    initial weight.
+                </li>
+                <li>
+                    Mix batches can be linked to test batches automatically
+                    when there is one matching batch, or selected manually
+                    when needed. Test batches can be registered as they arrive,
+                    and batches without a mix can remain unlinked.
+                </li>
+                <li>
+                    Recent mix batches show their linked test batches in a
+                    scrollable results table.
+                </li>
+                <li>
+                    Batch search shows mix-batch moisture and remarks when present,
+                    and uses linked test batches for the results.
+                </li>
+                <li>
+                    Filter mix-batch results by product, view up to the latest
+                    200 matching batches, and keep batch numbers on one line.
+                </li>
+                <li>
+                    Total VTMO and new total weight are saved and shown in the
+                    results table without appearing in the registration form.
+                </li>
             </ul>
         </dialog>
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -533,10 +531,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const panel =
         document.getElementById("notificationPanel");
-    const indicator =
-        document.getElementById("notificationIndicator");
-
-
     function toggleNotificationPanel(event) {
 
         if (event) {
@@ -573,12 +567,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             );
             if (!response.ok) {
-                return;
+                throw new Error("HTTP error " + response.status);
             }
 
-            if (indicator) {
-                indicator.classList.add("notification-hidden");
-            }
+            await refreshNotifications();
         } catch (error) {
             console.error(
                 "Fout bij markeren van meldingen als gelezen:",
@@ -797,11 +789,31 @@ document.addEventListener("DOMContentLoaded", function () {
                     localStorage.setItem(themeStorageKey, theme);
                 } catch (error) {
                     console.error(
-                        "Sidebarkleurvoorkeur kon niet worden opgeslagen:",
+                        "Kleurvoorkeur kon niet worden opgeslagen:",
                         error
                     );
                 }
             });
+        });
+    }
+
+    const userMenu = document.querySelector(".sidebar-user-menu");
+
+    if (userMenu) {
+        document.addEventListener("click", function (event) {
+            if (userMenu.open && !userMenu.contains(event.target)) {
+                userMenu.open = false;
+            }
+        });
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && userMenu.open) {
+                userMenu.open = false;
+                const summary = userMenu.querySelector("summary");
+                if (summary) {
+                    summary.focus();
+                }
+            }
         });
     }
 

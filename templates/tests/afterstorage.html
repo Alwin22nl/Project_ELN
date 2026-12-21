@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}Zettex ELN{% endblock %}
+
+{% block content %}
+<div class="page-navigation">
+    <a href="{{ url_for('tests.tests') }}" class="back-button">terug naar test overzicht</a>
+</div>
+{% set batches_to_place = after_storage_schedule | selectattr("action", "equalto", "Place in oven") | list %}
+{% set batches_to_remove = after_storage_schedule | selectattr("action", "equalto", "Remove from oven") | list %}
+{% set upcoming = after_storage_schedule | selectattr("action", "equalto", "Upcoming removal") | list %}
+<div class="dashboard-card full-width">
+    <h1>Afterstorage agenda</h1>
+    <section class="afterstorage-action-section">
+        <h2 class="afterstorage-section-title">In de oven plaatsen</h2>
+        {% if batches_to_place %}
+        <form method="POST" action="{{ url_for('dashboard.place_afterstorage') }}">
+            <fieldset>
+                <div class="afterstorage-selection-tools">
+                    <p>Selecteer één of meer batches</p>
+                    <div class="selection-tool-buttons">
+                        <button type="button" data-select-all="placeBatchList">Alles selecteren</button>
+                        <button type="button" data-clear-selection="placeBatchList">Selectie wissen</button>
+                    </div>
+                </div>
+                <div class="afterstorage-batch-list" id="placeBatchList">
+                    {% for row in batches_to_place %}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="sample_id[]" value="{{ row.sample_id }}">
+                        <span>{{ row.batch_nr }} — {{ row.product_name }}
+                            <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <div class="afterstorage-form-fields">
+                <label for="afterstorage_oven_location">Oven locatie</label>
+                <input type="text" id="afterstorage_oven_location" name="oven_location">
+                <label for="afterstorage_place_remark">Opmerking (optioneel)</label>
+                <textarea id="afterstorage_place_remark" name="remark" class="remark-input"></textarea>
+            </div>
+            <button type="submit" class="afterstorage-action-button">Geselecteerde batches in de oven plaatsen</button>
+        </form>
+        {% else %}
+        <p>Geen batches klaar om in de oven te plaatsen.</p>
+        {% endif %}
+    </section>
+    <section class="afterstorage-action-section">
+        <h2 class="afterstorage-section-title">Uit de oven halen</h2>
+        {% if batches_to_remove %}
+        <form method="POST" action="{{ url_for('dashboard.remove_afterstorage') }}">
+            <fieldset>
+                <div class="afterstorage-selection-tools">
+                    <p>Selecteer één of meer batches</p>
+                    <div class="selection-tool-buttons">
+                        <button type="button" data-select-all="removeBatchList">Alles selecteren</button>
+                        <button type="button" data-clear-selection="removeBatchList">Selectie wissen</button>
+                    </div>
+                </div>
+                <div class="afterstorage-batch-list" id="removeBatchList">
+                    {% for row in batches_to_remove %}
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="afterstorage_id[]" value="{{ row.afterstorage_id }}">
+                        <span>{{ row.batch_nr }} AS — {{ row.product_name }}
+                            <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <div class="afterstorage-form-fields">
+                <label for="afterstorage_remove_remark">Opmerking (optioneel)</label>
+                <textarea id="afterstorage_remove_remark" name="remark" class="remark-input"></textarea>
+            </div>
+            <button type="submit" class="afterstorage-action-button">Geselecteerde batches uit de oven halen</button>
+        </form>
+        {% else %}
+        <p>Geen batches klaar om uit de oven te halen.</p>
+        {% endif %}
+    </section>
+    <section class="afterstorage-action-section">
+        <h2 class="afterstorage-section-title">Binnenkort uit de oven</h2>
+        {% if upcoming %}
+        {% set weekdays = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"] %}
+        {% set months = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"] %}
+        <div class="afterstorage-batch-list">
+            {% for row in upcoming %}
+            <p>{{ row.batch_nr }} AS — {{ row.product_name }}
+                <span class="afterstorage-due-date">({{ weekdays[row.due_date.weekday()] }} {{ row.due_date.day }} {{ months[row.due_date.month - 1] }})</span>
+            </p>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p>Geen aankomende batches in de oven.</p>
+        {% endif %}
+    </section>
+</div>
+<script>
+document.addEventListener("click", function (event) {
+    const selectAllButton = event.target.closest("[data-select-all]");
+    const clearSelectionButton = event.target.closest("[data-clear-selection]");
+    const button = selectAllButton || clearSelectionButton;
+    if (!button) return;
+    const list = document.getElementById(button.dataset.selectAll || button.dataset.clearSelection);
+    if (!list) return;
+    list.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+        checkbox.checked = Boolean(selectAllButton);
+    });
+});
+</script>
+{% endblock %}

@@ -13,6 +13,9 @@ class DashboardService:
             if value
         }
 
+    def get_after_storage_schedule(self):
+        return self.repository.get_after_storage_schedule()
+
     def place_afterstorage(self, sample_ids, oven_location, remark=""):
         sample_ids = self._parse_afterstorage_ids(sample_ids)
         oven_location = (oven_location or "").strip()

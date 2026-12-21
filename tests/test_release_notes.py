@@ -6,7 +6,7 @@ from tests.auth_test_helpers import mock_active_user_access
 
 
 class ReleaseNotesTests(unittest.TestCase):
-    def test_sidebar_version_opens_current_release_notes_and_keeps_patch_history(self):
+    def test_sidebar_version_opens_0_11_0_release_notes(self):
         import app as app_module
 
         with mock_active_user_access(), patch(
@@ -29,56 +29,34 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
-        self.assertRegex(
-            response.get_data(as_text=True),
-            r'id="releaseNotesButton"[^>]*>\s*v0\.10\.7\s*</button>'
-        )
-        self.assertIn(b"v0.10.6", response.data)
-        self.assertIn(b"v0.10.5", response.data)
-        self.assertIn(b"v0.10.4", response.data)
-        self.assertIn(b"v0.10.3", response.data)
-        self.assertIn(b"v0.10.2", response.data)
-        self.assertIn(b"v0.10.1", response.data)
-        self.assertIn(b"v0.10.0", response.data)
+        self.assertIn(b"v0.11.0", response.data)
+        self.assertNotIn(b"v0.10.", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
-            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.10.7',
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.0',
             response.data
         )
-        self.assertIn(b"Tensile dashboard and preparation eligibility now require", response.data)
-        self.assertIn(b"<h2>Release notes \xe2\x80\x94 v0.10.6</h2>", response.data)
-        self.assertIn(b"preparation now require a selected", response.data)
-        self.assertIn(b"Tensile and Hardheid preparation now use date-only entry", response.data)
-        self.assertIn(b"<h2>Release notes \xe2\x80\x94 v0.10.5</h2>", response.data)
-        self.assertIn(b"Product Overview batches are ordered by production date", response.data)
-        self.assertIn(b"Product Overview result details stay within the screen", response.data)
-        self.assertIn(b"<h2>Release notes \xe2\x80\x94 v0.10.4</h2>", response.data)
-        self.assertIn(
-            b"Curability task list is now ordered by action",
-            response.data
-        )
-        self.assertIn(b"Dashboard tensile tasks are ordered Opmeten, Testen, then Inzetten", response.data)
-        self.assertIn(b"Adhesion and EPDM Adhesion tests can be saved with unavailable", response.data)
-        self.assertIn(b"The batch registration table now marks batches requiring After Storage", response.data)
-        self.assertIn(
-            b"New batches follow their product's test requirements and frequency",
-            response.data
-        )
-        self.assertIn(b"moves to the next form field", response.data)
-        self.assertIn(b"Curability temperature and RH fields", response.data)
-        self.assertIn(b"Curability repeats use a separate page", response.data)
-        self.assertIn(b"Active 24-hour and 7-day Curability stages can be discarded", response.data)
-        self.assertIn(b"A compact inline button lets technicians", response.data)
-        self.assertIn(b"Dashboard task sections refresh automatically every 30 seconds", response.data)
-        self.assertIn(b"Huidvorming measurements are automatically saved", response.data)
-        self.assertIn(b"form_enter_navigation.js", response.data)
-        self.assertIn(b'class="global-search-submit"', response.data)
-        self.assertIn(b"Standardized displayed labels", response.data)
-        self.assertIn(b"Renamed the Shore A test to Hardheid", response.data)
-        self.assertIn(b"fixed 50 ml volume", response.data)
-        self.assertIn(b"Moved the Huidvorming timer into the page header", response.data)
-        self.assertNotIn(b"Added a dedicated Karl-Fischer page", response.data)
-        self.assertNotIn(b"Added initial VTMO and total VTMO tracking", response.data)
+        self.assertIn(b"dedicated Karl-Fischer page", response.data)
+        self.assertIn(b"The afterstorage schedule has moved from the dashboard", response.data)
+        self.assertIn(b"The dashboard curability task card now shows only batches", response.data)
+        self.assertIn(b"user menu with the colour scheme now closes", response.data)
+        self.assertIn(b"The dashboard cards are reordered", response.data)
+        self.assertIn(b"The test overview has redesigned cards", response.data)
+        self.assertIn(b"A persistent notification highlights afterstorage batches", response.data)
+        self.assertIn(b"Tensile results can be saved without T50 or T100 values", response.data)
+        self.assertIn(b"sidebar colour now also themes the main app", response.data)
+        self.assertIn(b"Initial weight accepts addition expressions", response.data)
+        self.assertIn(b"Initial-weight calculations are saved with new mix-batches", response.data)
+        self.assertIn(b"Mix-batch corrections can be requested and reviewed", response.data)
+        self.assertIn(b"Karl-Fischer registration automatically saves a shared draft", response.data)
+        self.assertIn(b"VTMO to add is calculated", response.data)
+        self.assertIn(b"rounded to the nearest 0.5 kg", response.data)
+        self.assertNotIn(b"0.0000054815", response.data)
+        self.assertIn(b"linked test batches", response.data)
+        self.assertIn(b"Batch search shows mix-batch moisture and remarks", response.data)
+        self.assertIn(b"up to the latest", response.data)
+        self.assertIn(b"200 matching batches", response.data)
+        self.assertIn(b"without appearing in the registration form", response.data)
         self.assertIn(b"releaseNotesDialog.showModal()", response.data)
         self.assertIn(b"releaseNotesDialog.close()", response.data)
 

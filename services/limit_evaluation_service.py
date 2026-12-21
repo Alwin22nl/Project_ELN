@@ -156,12 +156,14 @@ class LimitEvaluationService:
             for specimen in valid_specimens:
                 value = self.to_decimal(specimen.get(field_name))
                 if value is None:
+                    if field_name in ("t_50", "t_100"):
+                        continue
                     incomplete = True
                     break
 
                 values.append(value)
 
-            if incomplete:
+            if incomplete or not values:
                 continue
 
             averages[field_name] = (

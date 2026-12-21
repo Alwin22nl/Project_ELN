@@ -1,3 +1,4 @@
+import os
 import unittest
 from contextlib import ExitStack
 from datetime import datetime
@@ -104,6 +105,143 @@ class LimitProcessingTests(unittest.TestCase):
         self.assertEqual(evaluations["t_50"]["status"], "outside")
         self.assertEqual(evaluations["t_100"]["value"], Decimal("6"))
         self.assertEqual(evaluations["t_100"]["status"], "no_limit")
+
+    def test_tensile_optional_measurements_use_available_unremarked_values(self):
+        limits = LimitsStub({
+            "t_50": {"limit_id": 4, "min_value": Decimal("5"), "max_value": None},
+            "t_100": {"limit_id": 5, "min_value": Decimal("5"), "max_value": None},
+        })
+        evaluator = LimitEvaluationService(limits)
+        specimens = [
+            {"t_50": 2, "t_100": None, "t_max": 6, "e_max": 8},
+            {"t_50": None, "t_100": None, "t_max": 8, "e_max": 10},
+            {"t_50": 4, "t_100": None, "t_max": 10, "e_max": 12},
+            {"t_50": 100, "t_100": 100, "t_max": 100, "e_max": 100, "remark": "exclude"},
+        ]
+
+        evaluations = evaluator.evaluate_tensile(7, specimens)
+        self.assertEqual(evaluations["t_50"]["value"], Decimal("3"))
+        self.assertEqual(evaluations["t_50"]["status"], "outside")
+        self.assertIsNone(evaluations["t_100"]["value"])
+        self.assertEqual(evaluations["t_100"]["status"], "not_evaluated")
+        self.assertEqual(evaluations["t_max"]["value"], Decimal("8"))
+
+        flag_repository = FlagRepositoryStub()
+        notifications = NotificationServiceStub()
+        changes = LimitFlagService(flag_repository, notifications).process_evaluations(
+            7, "tensile", evaluations
+        )
+        self.assertEqual([change["field"] for change in changes], ["t_50"])
+        self.assertEqual(len(notifications.created), 1)
+
+        specimens[1]["t_max"] = None
+        self.assertIsNone(evaluator.calculate_tensile_averages(specimens)["t_max"])
+        self.assertTrue(all(
+            value is None
+            for value in evaluator.calculate_tensile_averages(specimens[:3]).values()
+        ))
+
+    def test_tensile_submission_accepts_blank_optional_fields(self):
+        from services.tensile_service import TensileService
+
+        repository = Mock()
+        repository.tensile_test_exists.return_value = False
+        processor = Mock()
+        form = MultiValueForm({
+            "sample_id": "9",
+            "specimen_id[]": ["1", "2", "3", "4"],
+            "remark[]": ["", "", "", ""],
+            "t_50[]": ["", "2", " ", "4"],
+            "t_100[]": ["", "", "", ""],
+            "t_max[]": ["3", "4", "5", "6"],
+            "e_max[]": ["4", "5", "6", "7"],
+        })
+        with patch("services.tensile_service.get_limit_processing_service", return_value=processor):
+            TensileService(repository).submit_test_result(form, operator_id=2)
+
+        results = repository.complete_test.call_args.args[2]
+        self.assertEqual([result.t_50 for result in results], [None, 2.0, None, 4.0])
+        self.assertEqual([result.t_100 for result in results], [None] * 4)
+        specimens = processor.process_tensile.call_args.kwargs["specimens"]
+        self.assertEqual([row["t_50"] for row in specimens], [None, 2.0, None, 4.0])
+        self.assertEqual([row["t_max"] for row in specimens], [3.0, 4.0, 5.0, 6.0])
+
+    def test_tensile_submission_rejects_missing_required_invalid_and_unaligned_rows(self):
+        from services.tensile_service import TensileService
+
+        base = {
+            "sample_id": "9", "specimen_id[]": ["1"], "remark[]": [""],
+            "t_50[]": [""], "t_100[]": [""], "t_max[]": ["3"], "e_max[]": ["4"],
+        }
+        cases = (
+            {"t_max[]": [""]},
+            {"e_max[]": [""]},
+            {"t_50[]": ["not-a-number"]},
+            {"t_100[]": ["nan"]},
+            {"t_50[]": []},
+            {"specimen_id[]": []},
+        )
+        for changes in cases:
+            with self.subTest(changes=changes):
+                repository = Mock()
+                repository.tensile_test_exists.return_value = False
+                form = MultiValueForm(dict(base, **changes))
+                with patch("services.tensile_service.get_limit_processing_service") as processor:
+                    with self.assertRaises(ValueError):
+                        TensileService(repository).submit_test_result(form, operator_id=2)
+                    repository.complete_test.assert_not_called()
+                    processor.assert_not_called()
+
+    def test_tensile_result_route_saves_blanks_and_displays_missing_averages(self):
+        import app as app_module
+        from werkzeug.datastructures import MultiDict
+
+        results = [{
+            "batch_nr": "B-42", "t_max": 2, "e_max": 10,
+            "t_50": None, "t_100": 0,
+        }]
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS,
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ), patch(
+            "routes.tensile.service.get_test_overview", return_value=([], results),
+        ), patch(
+            "routes.tensile.repository.tensile_test_exists", return_value=False,
+        ), patch(
+            "routes.tensile.repository.complete_test",
+        ) as complete, patch(
+            "services.tensile_service.get_limit_processing_service",
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Operator"
+                session["role"] = "admin"
+
+            form = MultiDict({
+                "sample_id": "9", "specimen_id[]": "1", "remark[]": "",
+                "t_50[]": "", "t_100[]": "", "t_max[]": "2", "e_max[]": "10",
+            })
+            response = client.post("/test/tensile/tensile_test", data=form, follow_redirects=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"Resultaat met succes opgeslagen", response.data)
+            saved = complete.call_args.args[2][0]
+            self.assertIsNone(saved.t_50)
+            self.assertIsNone(saved.t_100)
+            self.assertRegex(
+                response.get_data(as_text=True),
+                r"(?s)<td>\s*B-42\s*</td>\s*<td>\s*2\s*</td>"
+                r"\s*<td>\s*10\s*</td>\s*<td>\s*—\s*</td>\s*<td>\s*0\s*</td>",
+            )
+
+            complete.reset_mock()
+            form["t_max[]"] = ""
+            response = client.post("/test/tensile/tensile_test", data=form, follow_redirects=True)
+            self.assertIn(b"T max is verplicht voor elk proefstuk.", response.data)
+            complete.assert_not_called()
 
     def test_flag_service_bundles_notifications_and_keeps_breaches_recorded(self):
         repository = FlagRepositoryStub()
@@ -455,6 +593,74 @@ class LimitProcessingTests(unittest.TestCase):
         self.assertEqual(response.data.count(b"B-7"), 1)
         self.assertIn(b"Yield Stress", response.data)
         self.assertIn(b"Viscositeit @ 1", response.data)
+
+
+@unittest.skipUnless(os.environ.get("ELN_TEMP_POSTGRES_TESTS") == "1", "Optional PostgreSQL temporary-table tests")
+class TensileOptionalResultsPostgresTests(unittest.TestCase):
+    def test_blank_values_are_stored_as_null_and_averaged_when_available(self):
+        import database
+        from repositories.tensile_repository import TensileRepository
+        from services.tensile_service import TensileService
+
+        connection = database.get_connection()
+        self.addCleanup(connection.close)
+        with connection.cursor() as cursor:
+            cursor.execute("SET search_path TO pg_temp, pg_catalog")
+            cursor.execute("CREATE TEMP TABLE samples (sample_id integer, batch_nr text)")
+            cursor.execute("""
+                CREATE TEMP TABLE tensile_specimen (
+                    specimen_id integer, sample_id integer, t_50 numeric,
+                    t_100 numeric, t_max numeric, e_max numeric, remark text
+                )
+            """)
+            cursor.execute("""
+                CREATE TEMP TABLE tensile_strength (
+                    sample_id integer, operator_id integer, remark text
+                )
+            """)
+            cursor.execute("INSERT INTO samples VALUES (9, 'B-9')")
+            cursor.execute("""
+                INSERT INTO tensile_specimen (specimen_id, sample_id)
+                VALUES (1, 9), (2, 9), (3, 9), (4, 9)
+            """)
+        connection.commit()
+
+        class TempConnection:
+            def cursor(self, *args, **kwargs):
+                return connection.cursor(*args, **kwargs)
+
+            def close(self):
+                pass
+
+            def commit(self):
+                connection.commit()
+
+            def rollback(self):
+                connection.rollback()
+
+        form = MultiValueForm({
+            "sample_id": "9", "specimen_id[]": ["1", "2", "3", "4"],
+            "remark[]": ["", "", "", ""], "t_50[]": ["", "2", "", "4"],
+            "t_100[]": ["", "", "", ""], "t_max[]": ["3", "4", "5", "6"],
+            "e_max[]": ["4", "5", "6", "7"],
+        })
+        with patch(
+            "repositories.tensile_repository.get_connection", return_value=TempConnection(),
+        ), patch("services.tensile_service.get_limit_processing_service"):
+            repository = TensileRepository()
+            TensileService(repository).submit_test_result(form, operator_id=2)
+            results = repository.get_latest_results()
+
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT t_50, t_100 FROM tensile_specimen ORDER BY specimen_id
+            """)
+            self.assertEqual(cursor.fetchall(), [
+                (None, None), (Decimal("2"), None),
+                (None, None), (Decimal("4"), None),
+            ])
+        self.assertEqual(results[0]["t_50"], Decimal("3"))
+        self.assertIsNone(results[0]["t_100"])
 
 
 if __name__ == "__main__":

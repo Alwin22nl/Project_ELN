@@ -34,7 +34,9 @@ service = ChangeRequestService(change_request_repository, notifications_service)
 @permission_required("change_requests.create")
 def create_request():
 
+    form_data = {}
     if request.method == "POST":
+        form_data = request.form.to_dict()
         try:
             service.create_request(
                 request.form,
@@ -57,7 +59,8 @@ def create_request():
 
     return render_template(
         "change_request/create.html",
-        products=products
+        products=products,
+        form_data=form_data
     )
 
 @change_request_bp.route("/change_request/batches")
@@ -67,6 +70,22 @@ def get_batches():
     batches = service.get_batches(product_id)
 
     return jsonify(batches)
+
+@change_request_bp.route("/change_request/mix-batches")
+@permission_required("change_requests.create")
+def get_mix_batches():
+    try:
+        return jsonify(service.get_mix_batches(request.args.get("product_id", type=int)))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
+@change_request_bp.route("/change_request/mix-fields")
+@permission_required("change_requests.create")
+def get_mix_fields():
+    try:
+        return jsonify(service.get_mix_fields(request.args.get("mix_batch_id", type=int)))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
 
 @change_request_bp.route("/change_request/tests")
 @permission_required("change_requests.create")

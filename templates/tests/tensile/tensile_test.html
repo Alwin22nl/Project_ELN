@@ -83,10 +83,10 @@ Zettex ELN
                 {{ result.e_max }}
             </td>
             <td>
-                {{ result.t_50 }}
+                {{ result.t_50 if result.t_50 is not none else "—" }}
             </td>
             <td>
-                {{ result.t_100 }}
+                {{ result.t_100 if result.t_100 is not none else "—" }}
             </td>
         </tr>
         {% endfor %}

@@ -1,49 +1,74 @@
 TEST_PAGES = [
     {
+        "name": "Afterstorage",
+        "endpoint": "tests.afterstorage",
+        "permission": "test_catalog.view",
+        "description": "Eigenschappen na opslag (controletest).",
+        "icon": "calendar",
+    },
+    {
         "name": "Rheologie",
         "endpoint": "rheology.rheology",
         "permission": "test.rheology",
+        "description": "Vloeigedrag en visco-elastische eigenschappen.",
+        "icon": "wave",
     },
     {
         "name": "Huidvorming",
         "endpoint": "skinformation.skinformation",
         "permission": "test.skinformation",
+        "description": "Bepaling van de huidvormingstijd van het product.",
+        "icon": "timer",
     },
     {
         "name": "Initial Tack",
         "endpoint": "initial_tack.initial_tack",
         "permission": "test.initial_tack",
+        "description": "Initiële kleefkracht van het product.",
+        "icon": "layers",
     },
     {
         "name": "Dichtheid",
         "endpoint": "density.density",
         "permission": "test.density",
+        "description": "Bepaling van de dichtheid van het product.",
+        "icon": "flask",
     },
     {
         "name": "Hardheid",
         "endpoint": "shore_a.shore_a",
         "permission": "test.shore_a",
+        "description": "Hardheid volgens Shore A.",
+        "icon": "gauge",
     },
     {
         "name": "Hechting",
         "endpoint": "adhesion.adhesion",
         "permission": "test.adhesion",
+        "description": "Hechting op verschillende ondergronden.",
+        "icon": "link",
     },
     {
         "name": "EPDM Hechting",
         "endpoint": "epdm_adhesion.epdm_adhesion", 
         "permission": "test.epdm_adhesion",
+        "description": "Hechting op EPDM en andere ondergronden.",
+        "icon": "leaf",
     },
 
     {
         "name": "Uitharding",
         "endpoint": "curability.curability", 
         "permission": "test.curability",
+        "description": "Verloop en mate van uitharding.",
+        "icon": "thermometer",
     },
     {
         "name": "Treksterkte",
         "endpoint": "tensile.tensile",
         "permission": "test.tensile",
+        "description": "Bepaling van de treksterkte en rek bij breuk.",
+        "icon": "stretch",
     }       
 ]
 

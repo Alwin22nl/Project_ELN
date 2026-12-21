@@ -28,8 +28,8 @@
 .limits-section {
     margin-top: 28px;
     padding: 20px;
-    background: #fff;
-    border: 1px solid #e5e7eb;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
     border-radius: 8px;
 }
 
@@ -46,15 +46,6 @@
 .limit-form-grid input,
 .limit-form-grid select {
     width: 100%;
-}
-
-.limits-page button {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 5px;
-    background: #2563eb;
-    color: white;
-    cursor: pointer;
 }
 
 .limits-table-wrapper {
@@ -82,8 +73,4 @@
 
 .limit-inline-form input {
     width: 90px;
-}
-
-.limits-page .limit-deactivate-button {
-    background: #dc2626;
 }

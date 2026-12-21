@@ -8,6 +8,15 @@
 
     <form method="POST" id="changeRequestForm">
 
+        <div class="form-group">
+            <label for="request_type">Type wijziging</label>
+            <select id="request_type" name="request_type">
+                <option value="test">Testresultaat</option>
+                <option value="mix_batch">Mix-batch</option>
+            </select>
+        </div>
+
+        <fieldset id="test-request-fields">
         <!-- PRODUCT -->
         <div class="form-group">
             <label for="product_id">Product</label>
@@ -93,6 +102,48 @@
             >
         </div>
 
+        </fieldset>
+
+        <fieldset id="mix-request-fields" hidden disabled>
+            <div class="form-group">
+                <label for="mix_product_id">Product</label>
+                <select id="mix_product_id" name="mix_product_id" required>
+                    <option value="">Selecteer product...</option>
+                    {% for product in products %}
+                    <option value="{{ product.product_id }}">{{ product.product_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="mix_batch_id">Mix-batch</label>
+                <select id="mix_batch_id" name="mix_batch_id" required disabled>
+                    <option value="">Selecteer eerst een product...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="mix_field_name">Veld</label>
+                <select id="mix_field_name" name="mix_field_name" required disabled>
+                    <option value="">Selecteer eerst een mix-batch...</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="mix_old_value">Huidige waarde</label>
+                <input id="mix_old_value" type="text" readonly>
+            </div>
+            <div class="form-group">
+                <label for="mix_new_value">Nieuwe waarde</label>
+                <input id="mix_new_value" name="mix_new_value" type="text" required>
+                <select id="mix_new_product" name="mix_new_value" aria-label="Nieuw product" hidden disabled>
+                    <option value="">Selecteer product...</option>
+                    {% for product in products %}
+                    <option value="{{ product.product_id }}">{{ product.product_name }}</option>
+                    {% endfor %}
+                </select>
+                <small id="mix-weight-help" hidden>Voer een gewicht of optelsom in, bijvoorbeeld =860+956+28.</small>
+            </div>
+            <p id="mix-request-error" role="alert"></p>
+        </fieldset>
+
         <!-- REASON -->
         <div class="form-group">
             <label for="reason">Reden voor wijziging</label>
@@ -102,7 +153,7 @@
                 name="reason"
                 rows="5"
                 required
-            ></textarea>
+            >{{ form_data.get('reason', '') }}</textarea>
         </div>
 
         <button type="submit">
@@ -118,6 +169,119 @@
     const fieldSelect = document.getElementById("field_name");
     const oldValueInput = document.getElementById("old_value_display");
     const recordIdInput = document.getElementById("record_id");
+    const requestType = document.getElementById("request_type");
+    const testFields = document.getElementById("test-request-fields");
+    const mixFields = document.getElementById("mix-request-fields");
+    const mixProduct = document.getElementById("mix_product_id");
+    const mixBatch = document.getElementById("mix_batch_id");
+    const mixField = document.getElementById("mix_field_name");
+    const mixOld = document.getElementById("mix_old_value");
+    const mixNew = document.getElementById("mix_new_value");
+    const mixNewProduct = document.getElementById("mix_new_product");
+    const mixError = document.getElementById("mix-request-error");
+    const submittedForm = {{ form_data|tojson }};
+
+    requestType.addEventListener("change", function () {
+        const isMix = this.value === "mix_batch";
+        testFields.hidden = isMix;
+        testFields.disabled = isMix;
+        mixFields.hidden = !isMix;
+        mixFields.disabled = !isMix;
+    });
+
+    async function loadMixOptions(url) {
+        const response = await fetch(url);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Gegevens ophalen is mislukt.");
+        return data;
+    }
+
+    async function updateMixBatches() {
+        mixError.textContent = "";
+        mixBatch.replaceChildren(new Option("Selecteer mix-batch...", ""));
+        mixField.replaceChildren(new Option("Selecteer eerst een mix-batch...", ""));
+        mixBatch.disabled = true;
+        mixField.disabled = true;
+        mixOld.value = "";
+        if (!mixProduct.value) return;
+        const productId = mixProduct.value;
+        try {
+            const batches = await loadMixOptions(
+                `/change_request/mix-batches?product_id=${encodeURIComponent(productId)}`
+            );
+            if (mixProduct.value !== productId) return;
+            batches.forEach(batch => mixBatch.add(new Option(batch.batch_nr, batch.mix_batch_id)));
+            mixBatch.disabled = false;
+        } catch (error) {
+            if (mixProduct.value === productId) {
+                mixError.textContent = error.message || "Gegevens ophalen is mislukt.";
+            }
+        }
+    }
+    mixProduct.addEventListener("change", updateMixBatches);
+
+    async function updateMixFields() {
+        mixError.textContent = "";
+        mixField.replaceChildren(new Option("Selecteer veld...", ""));
+        mixField.disabled = true;
+        mixOld.value = "";
+        if (!mixBatch.value) return;
+        const batchId = mixBatch.value;
+        try {
+            const fields = await loadMixOptions(
+                `/change_request/mix-fields?mix_batch_id=${encodeURIComponent(batchId)}`
+            );
+            if (mixBatch.value !== batchId) return;
+            fields.forEach(field => {
+                const option = new Option(field.label, field.field);
+                option.dataset.oldValue = field.value;
+                mixField.add(option);
+            });
+            mixField.disabled = false;
+        } catch (error) {
+            if (mixBatch.value === batchId) {
+                mixError.textContent = error.message || "Gegevens ophalen is mislukt.";
+            }
+        }
+    }
+    mixBatch.addEventListener("change", updateMixFields);
+
+    mixField.addEventListener("change", function () {
+        const selected = this.selectedOptions[0];
+        mixOld.value = selected ? (selected.dataset.oldValue || "") : "";
+        const isProduct = this.value === "product_id";
+        mixNew.hidden = isProduct;
+        mixNew.disabled = isProduct;
+        mixNew.required = !isProduct;
+        mixNewProduct.hidden = !isProduct;
+        mixNewProduct.disabled = !isProduct;
+        mixNewProduct.required = isProduct;
+        mixNew.type = this.value === "mix_date" ? "date" :
+            (["initial_vtmo_kg", "moisture_ppm"].includes(this.value) ? "number" : "text");
+        mixNew.step = "any";
+        mixNew.min = "0";
+        mixNew.value = "";
+        mixNewProduct.value = "";
+        document.getElementById("mix-weight-help").hidden = this.value !== "initial_weight_kg";
+    });
+    mixNewProduct.hidden = true;
+    if (submittedForm.request_type === "mix_batch") {
+        (async function restoreMixForm() {
+            requestType.value = "mix_batch";
+            requestType.dispatchEvent(new Event("change"));
+            mixProduct.value = submittedForm.mix_product_id || "";
+            await updateMixBatches();
+            mixBatch.value = submittedForm.mix_batch_id || "";
+            await updateMixFields();
+            mixField.value = submittedForm.mix_field_name || "";
+            mixField.dispatchEvent(new Event("change"));
+            if (mixField.value === "product_id") {
+                mixNewProduct.value = submittedForm.mix_new_value || "";
+            } else {
+                mixNew.value = submittedForm.mix_new_value || "";
+            }
+        })();
+    }
 
     productSelect.addEventListener("change", async function () {
 
