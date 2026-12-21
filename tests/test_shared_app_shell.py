@@ -510,6 +510,50 @@ window.addEventListener("load", async () => {
         self.assertIsNotNone(match, "Browser theme test did not finish")
         self.assertEqual(match.group(1), "passed")
 
+    def test_global_search_enter_is_not_intercepted(self):
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+
+        script = (ROOT / "Static" / "js" / "form_enter_navigation.js").read_text(
+            encoding="utf-8"
+        )
+        base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertIn('id="globalSearch"', base)
+        fixture = """
+<!doctype html>
+<html><body>
+<form class="global-search"><input type="search" id="globalSearch" name="batch_nr"></form>
+<form><input id="first"><input id="second"></form>
+<script>NAVIGATION_SCRIPT</script>
+<script>
+window.addEventListener("load", () => {
+    const pressEnter = element => element.dispatchEvent(
+        new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true})
+    );
+    const searchAllowed = pressEnter(document.getElementById("globalSearch"));
+    const formBlocked = !pressEnter(document.getElementById("first"));
+    const nextFocused = document.activeElement.id === "second";
+    document.body.dataset.testResult = searchAllowed && formBlocked && nextFocused
+        ? "passed" : "failed";
+});
+</script></body></html>
+""".replace("NAVIGATION_SCRIPT", script)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "enter.html"
+            path.write_text(fixture, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking",
+                    "--user-data-dir=" + str(Path(directory) / "profile"),
+                    "--virtual-time-budget=3000", "--dump-dom", path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('data-test-result="passed"', result.stdout)
+
     def test_mix_batch_table_panel_matches_register_panel_height(self):
         browser = find_browser()
         if not browser:

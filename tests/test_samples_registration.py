@@ -533,7 +533,7 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertLess(query.index("GROUP BY"), query.index("LIMIT %s"))
         self.assertEqual(parameters, (12, 200))
 
-    def test_batch_page_lists_recent_batches_with_optional_mix_batch(self):
+    def test_batch_page_lists_mix_batch_and_afterstorage_requirement(self):
         import app as app_module
 
         database = sqlite3.connect(":memory:")
@@ -551,7 +551,8 @@ class SampleRegistrationTests(unittest.TestCase):
             INSERT INTO mix_batches VALUES (41, 'MIX-41');
             INSERT INTO samples VALUES
                 (1, 'B-YES', '2026-01-01', 12, 1, 41),
-                (2, 'B-NO', '2026-01-02', 12, 0, NULL);
+                (2, 'B-NO', '2026-01-02', 12, 0, NULL),
+                (3, 'B-NULL', '2026-01-03', 12, NULL, NULL);
             """
         )
 
@@ -580,9 +581,10 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertEqual(
             table.rows,
             [
-                ["Status", "Batch", "Mix-batch", "Product", "Vuldatum"],
-                ["", "B-NO", "—", "Standard", "02-01-2026"],
-                ["", "B-YES", "MIX-41", "Standard", "01-01-2026"],
+                ["Batch", "Mix-batch", "Product", "Vuldatum", "After storage vereist"],
+                ["B-NULL", "—", "Standard", "03-01-2026", ""],
+                ["B-NO", "—", "Standard", "02-01-2026", ""],
+                ["B-YES", "MIX-41", "Standard", "01-01-2026", "✓"],
             ]
         )
 

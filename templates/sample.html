@@ -171,21 +171,21 @@ Batchbeheer
                 <table>
                     <thead>
                         <tr>
-                            <th>Status</th>
                             <th>Batch</th>
                             <th>Mix-batch</th>
                             <th>Product</th>
                             <th>Vuldatum</th>
+                            <th>After storage vereist</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for sample in samples %}
                         <tr>
-                            <td>{{ sample.status }}</td>
                             <td>{{ sample.batch_nr }}</td>
                             <td>{{ sample.mix_batch_nr or "—" }}</td>
                             <td>{{ sample.product }}</td>
                             <td>{{ sample.prod_date.strftime("%d-%m-%Y") }}</td>
+                            <td>{% if sample.after_storage_required %}&#10003;{% endif %}</td>
                         </tr>
                         {% else %}
                         <tr>

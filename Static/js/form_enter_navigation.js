@@ -34,6 +34,7 @@ document.addEventListener("keydown", function (event) {
     if (
         !target
         || typeof target.closest !== "function"
+        || target.id === "globalSearch"
         || target.closest("textarea")
         || target.isContentEditable
     ) {
