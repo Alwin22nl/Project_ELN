@@ -1,8 +1,9 @@
 from flask import Blueprint, jsonify, session, url_for
-from helper import login_required
+from helper import has_permission, login_required
 
 from repositories.notifications_repository import NotificationsRepository
 from services.notifications_service import NotificationsService
+from routes.dashboard import service as dashboard_service
 
 notification_bp = Blueprint(
     "notifications",
@@ -21,6 +22,22 @@ def get_notifications():
             session["user_id"]
         )
     )
+
+    if has_permission("test_catalog.view"):
+        due_count = sum(
+            row["action"] == "Remove from oven"
+            for row in dashboard_service.get_after_storage_schedule()
+        )
+        if due_count:
+            notifications.insert(0, {
+                "type": "afterstorage_removal",
+                "title": "Afterstorage: uit de oven halen",
+                "message": f"{due_count} batch(es) kunnen uit de oven worden gehaald.",
+                "link": url_for("tests.afterstorage"),
+                "count": due_count,
+                "unread_count": due_count,
+                "dismissible": False,
+            })
 
     for notification in notifications:
         if notification["dismissible"]:

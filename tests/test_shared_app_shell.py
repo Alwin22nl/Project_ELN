@@ -123,6 +123,177 @@ class SharedAppShellTests(unittest.TestCase):
         positions = [html.index(f'<h2><a href="{href}">') for href in hrefs]
         self.assertEqual(positions, sorted(positions))
 
+    def test_test_overview_preserves_links_and_permissions(self):
+        import app as app_module
+        from config.test import TEST_PAGES
+        from flask import url_for
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS,
+        ) as permissions:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Operator"
+                session["role"] = "admin"
+
+            response = client.get("/tests")
+            self.assertEqual(response.status_code, 200)
+            html = response.get_data(as_text=True)
+            with app_module.app.test_request_context():
+                for test in TEST_PAGES:
+                    self.assertIn(f'href="{url_for(test["endpoint"])}"', html)
+                    self.assertIn(test["description"], html)
+                    self.assertIn(f'href="#catalog-{test["icon"]}"', html)
+            self.assertEqual(html.count('class="test-card catalog-card"'), len(TEST_PAGES))
+            self.assertNotIn("Beschikbaar", html)
+            self.assertNotIn("Alle testen", html)
+
+            permissions.return_value = {"test_catalog.view", "test.rheology"}
+            restricted = client.get("/tests").get_data(as_text=True)
+            self.assertEqual(restricted.count('class="test-card catalog-card"'), 2)
+            self.assertIn("Vloeigedrag en visco-elastische eigenschappen.", restricted)
+            self.assertNotIn("Bepaling van de treksterkte en rek bij breuk.", restricted)
+
+    def test_test_overview_layout_and_shared_background_in_browser(self):
+        import app as app_module
+
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS,
+        ):
+            client = app_module.app.test_client()
+            login = client.get("/login")
+            self.assertEqual(login.status_code, 200)
+            self.assertIn(b'data-sidebar-theme-user=""', login.data)
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Operator"
+                session["role"] = "admin"
+            response = client.get("/tests")
+            self.assertEqual(response.status_code, 200)
+
+        css = (ROOT / "Static" / "style.css").read_text(encoding="utf-8")
+        html = response.get_data(as_text=True).replace(
+            "</head>", f"<style>{css}</style></head>", 1
+        )
+        script = """
+<script>
+window.addEventListener("load", () => {
+    try {
+        const check = (condition, message) => { if (!condition) throw new Error(message); };
+        const grid = document.querySelector(".catalog-grid");
+        const cards = [...grid.querySelectorAll(".catalog-card")];
+        const gridRect = grid.getBoundingClientRect();
+        check(cards.length === 10, "missing cards");
+        check(cards.every(card => {
+            const rect = card.getBoundingClientRect();
+            return rect.width > 0 && rect.left >= gridRect.left - 1 && rect.right <= gridRect.right + 1;
+        }), "card overflows grid");
+        check(cards[0].getBoundingClientRect().left < cards[1].getBoundingClientRect().left,
+            "cards did not form columns");
+        const waves = document.querySelector(".app-background-waves");
+        const waveStyle = getComputedStyle(waves);
+        check(waveStyle.position === "fixed" && waveStyle.pointerEvents === "none",
+            "waves do not stay behind the content");
+        check(waves.querySelector(".app-wave-top") && waves.querySelector(".app-wave-bottom"),
+            "wave shapes are missing");
+        const wavesRect = waves.getBoundingClientRect();
+        check(Math.abs(wavesRect.right - document.documentElement.clientWidth) <= 1 &&
+            Math.abs(wavesRect.bottom - document.documentElement.clientHeight) <= 1,
+            "waves do not reach the viewport edges");
+        if (window.innerWidth > 700) {
+            const sidebarRight = document.querySelector(".sidebar").getBoundingClientRect().right;
+            check(Math.abs(wavesRect.left - sidebarRight) <= 1, "waves overlap the sidebar");
+        }
+        const colours = new Set();
+        for (const theme of ["blue", "pink", "green", "yellow"]) {
+            if (theme === "blue") delete document.documentElement.dataset.sidebarTheme;
+            else document.documentElement.dataset.sidebarTheme = theme;
+            colours.add(getComputedStyle(waves.querySelector("#app-wave-top stop")).stopColor);
+        }
+        check(colours.size === 4, "waves do not follow the theme");
+        const originalTop = waves.getBoundingClientRect().top;
+        const originalBottom = waves.getBoundingClientRect().bottom;
+        document.querySelector(".page").style.minHeight = "2000px";
+        window.scrollTo(0, 400);
+        check(window.scrollY > 0, "test page did not scroll");
+        check(waves.getBoundingClientRect().top === originalTop &&
+            waves.getBoundingClientRect().bottom === originalBottom, "waves moved while scrolling");
+        cards[0].scrollIntoView({block: "center"});
+        const cardRect = cards[0].getBoundingClientRect();
+        const hit = document.elementFromPoint(cardRect.left + cardRect.width / 2, cardRect.top + cardRect.height / 2);
+        check(cards[0].contains(hit), "waves block card interaction");
+        cards[0].focus();
+        check(document.activeElement === cards[0], "card cannot receive focus");
+        check(getComputedStyle(cards[0]).outlineStyle !== "none", "card focus is not visible");
+        document.body.dataset.testResult = "passed";
+    } catch (error) {
+        document.body.dataset.testResult = "failed: " + error.message;
+    }
+});
+</script>
+"""
+        html = html.replace("</html>", script + "</html>")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "catalog.html"
+            path.write_text(html, encoding="utf-8")
+            for width in (500, 1400):
+                result = subprocess.run(
+                    [
+                        browser, "--headless", "--disable-gpu", "--no-first-run",
+                        "--disable-background-networking", f"--window-size={width},1000",
+                        "--user-data-dir=" + str(Path(directory) / f"profile-{width}"),
+                        "--virtual-time-budget=3000", "--dump-dom", path.as_uri(),
+                    ],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                match = re.search(r'<body[^>]*data-test-result="([^"]*)"', result.stdout)
+                self.assertIsNotNone(match, f"Browser test did not finish at {width}px")
+                self.assertEqual(match.group(1), "passed")
+
+            login_html = login.get_data(as_text=True).replace(
+                "</head>", f"<style>{css}</style></head>", 1
+            )
+            login_script = """
+<script>
+window.addEventListener("load", () => {
+    const waves = document.querySelector(".app-background-waves");
+    const blue = getComputedStyle(document.documentElement).getPropertyValue("--app-background").trim();
+    const username = document.querySelector('input[name="username"]');
+    username.focus();
+    document.body.dataset.testResult =
+        !document.documentElement.dataset.sidebarTheme &&
+        blue === "#f2f6fc" &&
+        waves && getComputedStyle(waves).position === "fixed" &&
+        getComputedStyle(waves).pointerEvents === "none" &&
+        waves.querySelector(".app-wave-top") && waves.querySelector(".app-wave-bottom") &&
+        document.activeElement === username ? "passed" : "failed";
+});
+</script>
+"""
+            login_path = Path(directory) / "login.html"
+            login_path.write_text(login_html.replace("</html>", login_script + "</html>"), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking",
+                    "--user-data-dir=" + str(Path(directory) / "profile-login"),
+                    "--virtual-time-budget=3000", "--dump-dom", login_path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            match = re.search(r'<body[^>]*data-test-result="([^"]*)"', result.stdout)
+            self.assertIsNotNone(match, "Browser login test did not finish")
+            self.assertEqual(match.group(1), "passed")
+
     def test_app_theme_switching_restoration_and_user_isolation(self):
         browser = find_browser()
         if not browser:
@@ -165,6 +336,7 @@ class SharedAppShellTests(unittest.TestCase):
   <div class="result-tooltip">Results</div>
   <span class="user-active">Active</span>
   <span class="limit-status">Exceeded</span>
+  <span class="notification-indicator"></span>
 </div>
 <dialog class="release-notes-dialog">Notes</dialog>
 <button data-sidebar-theme-option="blue">Blue</button>
@@ -236,6 +408,11 @@ window.addEventListener("load", async () => {
             choose(theme);
             check(document.querySelector(`[data-sidebar-theme-option="${theme}"]`).getAttribute("aria-pressed") === "true",
                 theme + " not selected");
+            const marker = style(".notification-indicator", "backgroundColor").match(/\\d+/g).map(Number);
+            check(marker[0] >= 200 && marker[1] < 40 && marker[2] < 40 &&
+                contrast(style(".notification-indicator", "backgroundColor"),
+                    style(".notification-indicator", "borderTopColor")) >= 3,
+                theme + " notification marker is not a visible red");
             backgrounds.add(style("body", "backgroundColor"));
             cards.add(style(".dashboard-card", "backgroundColor"));
             panels.add(style(".left-panel", "backgroundColor"));

@@ -156,6 +156,30 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
                         "product_name": "Product C",
                         "due_date": datetime(2026, 12, 9),
                         "action": "Upcoming removal"
+                    },
+                    {
+                        "sample_id": 34,
+                        "afterstorage_id": 44,
+                        "batch_nr": "B-34",
+                        "product_name": "Product D",
+                        "due_date": datetime(2026, 12, 21),
+                        "action": "Upcoming removal"
+                    },
+                    {
+                        "sample_id": 35,
+                        "afterstorage_id": 45,
+                        "batch_nr": "B-35",
+                        "product_name": "Product E",
+                        "due_date": datetime(2026, 12, 31),
+                        "action": "Upcoming removal"
+                    },
+                    {
+                        "sample_id": 36,
+                        "afterstorage_id": 46,
+                        "batch_nr": "B-36",
+                        "product_name": "Product F",
+                        "due_date": datetime(2027, 1, 1),
+                        "action": "Upcoming removal"
                     }
                 ]
         ):
@@ -175,7 +199,12 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
         self.assertIn(b"B-11 \xe2\x80\x94 Product A", response.data)
         self.assertIn(b"B-22 AS \xe2\x80\x94 Product B", response.data)
         self.assertIn(b"B-33 AS \xe2\x80\x94 Product C", response.data)
-        self.assertIn(b"09-12-2026", response.data)
+        self.assertEqual(response.data.count(b"08-12-2026"), 2)
+        self.assertIn(b"woensdag 9 december", response.data)
+        self.assertIn(b"maandag 21 december", response.data)
+        self.assertIn(b"donderdag 31 december", response.data)
+        self.assertIn(b"vrijdag 1 januari", response.data)
+        self.assertNotIn(b"09-12-2026", response.data)
         self.assertNotIn(b'value="43"', response.data)
         self.assertIn(b'data-select-all="placeBatchList"', response.data)
         self.assertIn(b'data-clear-selection="removeBatchList"', response.data)
@@ -229,6 +258,203 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
             self.assertEqual(client.get("/tests/afterstorage").status_code, 403)
             self.assertEqual(client.post("/afterstorage/place").status_code, 403)
             self.assertEqual(client.post("/afterstorage/remove").status_code, 403)
+
+    def test_removal_notification_persists_until_every_due_batch_is_removed(self):
+        import app as app_module
+
+        schedule = [
+            {"afterstorage_id": 11, "action": "Upcoming removal"},
+            {"afterstorage_id": 22, "action": "Upcoming removal"},
+            {"afterstorage_id": 33, "action": "Upcoming removal"},
+            {"afterstorage_id": None, "action": "Place in oven"},
+        ]
+
+        def remove_batches(afterstorage_ids, remark):
+            requested = set(map(int, afterstorage_ids))
+            if not requested.issubset({11, 22}):
+                raise ValueError("Niet beschikbaar")
+            schedule[:] = [
+                row for row in schedule if row["afterstorage_id"] not in requested
+            ]
+            return len(requested)
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"test_catalog.view"},
+        ), patch(
+            "routes.notifications.service.get_notification_summary", side_effect=lambda user_id: []
+        ), patch(
+            "routes.notifications.service.mark_notifications_read"
+        ) as mark_read, patch(
+            "routes.notifications.dashboard_service.get_after_storage_schedule",
+            side_effect=lambda: list(schedule),
+        ), patch(
+            "routes.dashboard.service.remove_afterstorage", side_effect=remove_batches
+        ):
+            client = app_module.app.test_client()
+            other_client = app_module.app.test_client()
+            for user_id, current_client in ((17, client), (18, other_client)):
+                with current_client.session_transaction() as session:
+                    session["user_id"] = user_id
+                    session["name"] = "Operator"
+                    session["role"] = "QC"
+
+            self.assertEqual(client.get("/notifications").get_json(), {
+                "has_unread": False, "notifications": []
+            })
+            schedule[0]["action"] = "Remove from oven"
+            schedule[1]["action"] = "Remove from oven"
+            data = client.get("/notifications").get_json()
+            self.assertTrue(data["has_unread"])
+            alert = data["notifications"][0]
+            self.assertEqual(alert["type"], "afterstorage_removal")
+            self.assertEqual(alert["count"], 2)
+            self.assertEqual(alert["link"], "/tests/afterstorage")
+            self.assertFalse(alert["dismissible"])
+            self.assertNotIn("dismiss_url", alert)
+            self.assertEqual(other_client.get("/notifications").get_json()["notifications"][0]["count"], 2)
+
+            self.assertEqual(client.post("/notifications/mark-read").status_code, 200)
+            mark_read.assert_called_once_with(17)
+            self.assertTrue(client.get("/notifications").get_json()["has_unread"])
+
+            client.post("/afterstorage/remove", data={"afterstorage_id[]": "11"})
+            data = other_client.get("/notifications").get_json()
+            self.assertTrue(data["has_unread"])
+            self.assertEqual(data["notifications"][0]["count"], 1)
+
+            client.post("/afterstorage/remove", data={"afterstorage_id[]": "99"})
+            self.assertTrue(client.get("/notifications").get_json()["has_unread"])
+
+            client.post("/afterstorage/remove", data={"afterstorage_id[]": "22"})
+            self.assertEqual(client.get("/notifications").get_json(), {
+                "has_unread": False, "notifications": []
+            })
+
+    def test_removal_notification_requires_afterstorage_permission(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"batch_search.quick"},
+        ), patch(
+            "routes.notifications.service.get_notification_summary", return_value=[]
+        ), patch(
+            "routes.notifications.dashboard_service.get_after_storage_schedule"
+        ) as schedule:
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "QC"
+
+            self.assertEqual(client.get("/notifications").get_json(), {
+                "has_unread": False, "notifications": []
+            })
+            schedule.assert_not_called()
+
+    def test_afterstorage_users_can_see_notification_bell_without_search_permission(self):
+        import app as app_module
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"test_catalog.view"},
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Operator"
+                session["role"] = "QC"
+            response = client.get("/tests")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'id="changeRequestBell"', response.data)
+        self.assertNotIn(b'id="globalSearch"', response.data)
+
+    def test_removal_notification_indicator_stays_lit_after_opening(self):
+        import app as app_module
+
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value={"test_catalog.view"},
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["name"] = "Operator"
+                session["role"] = "QC"
+            html = client.get("/tests").get_data(as_text=True)
+
+        mock_fetch = """
+<script>
+window.pendingRemoval = true;
+window.setInterval = callback => { window.testRefresh = callback; return 1; };
+window.fetch = async url => {
+    if (url.endsWith("/notifications/mark-read")) return {ok: true};
+    if (url.endsWith("/notifications")) return {
+        ok: true, status: 200,
+        json: async () => ({
+            has_unread: window.pendingRemoval,
+            notifications: window.pendingRemoval ? [{
+                title: "Afterstorage: uit de oven halen",
+                message: "2 batch(es) kunnen uit de oven worden gehaald.",
+                link: "/tests/afterstorage", dismissible: false
+            }] : []
+        })
+    };
+    throw new Error("Unexpected request: " + url);
+};
+</script>
+"""
+        check = """
+<script>
+window.addEventListener("load", async () => {
+    const check = (condition, message) => { if (!condition) throw new Error(message); };
+    try {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        const indicator = document.getElementById("notificationIndicator");
+        check(!indicator.classList.contains("notification-hidden"), "initial alert hidden");
+        document.getElementById("changeRequestBell").click();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        check(!indicator.classList.contains("notification-hidden"), "opening hid the alert");
+        check(document.querySelector(".notification-content").getAttribute("href") === "/tests/afterstorage",
+            "alert link missing");
+        check(!document.querySelector(".notification-dismiss"), "alert can be dismissed");
+        window.pendingRemoval = false;
+        await window.testRefresh();
+        check(indicator.classList.contains("notification-hidden"), "resolved alert still shown");
+        document.body.dataset.testResult = "passed";
+    } catch (error) {
+        document.body.dataset.testResult = "failed: " + error.message;
+    }
+});
+</script>
+"""
+        html = html.replace("</head>", mock_fetch + "</head>", 1)
+        html = html.replace("</html>", check + "</html>")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "notification.html"
+            path.write_text(html, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking",
+                    "--user-data-dir=" + str(Path(directory) / "profile"),
+                    "--virtual-time-budget=3000", "--dump-dom", path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r'<body[^>]*data-test-result="passed"')
 
     def test_select_all_and_clear_act_only_on_their_own_list(self):
         import app as app_module
@@ -332,12 +558,14 @@ class AfterstorageSchedulePostgresTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 repository.remove_afterstorage_batches([12], None)
             repository.remove_afterstorage_batches([11], "Ready")
+            rows_after_removal = repository.get_after_storage_schedule()
 
         self.assertEqual(
             [(row["batch_nr"], row["action"]) for row in rows],
             [("Ready", "Remove from oven"), ("Place", "Place in oven"),
              ("Tomorrow", "Upcoming removal"), ("Later", "Upcoming removal")]
         )
+        self.assertNotIn("Ready", [row["batch_nr"] for row in rows_after_removal])
         with connection.cursor() as cursor:
             cursor.execute("SELECT removed_from_oven IS NOT NULL, remark FROM after_storage WHERE afterstorage_id = 11")
             self.assertEqual(cursor.fetchone(), (True, "Removal: Ready"))

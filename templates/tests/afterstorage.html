@@ -82,10 +82,12 @@
     <section class="afterstorage-action-section">
         <h2 class="afterstorage-section-title">Binnenkort uit de oven</h2>
         {% if upcoming %}
+        {% set weekdays = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"] %}
+        {% set months = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"] %}
         <div class="afterstorage-batch-list">
             {% for row in upcoming %}
             <p>{{ row.batch_nr }} AS — {{ row.product_name }}
-                <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                <span class="afterstorage-due-date">({{ weekdays[row.due_date.weekday()] }} {{ row.due_date.day }} {{ months[row.due_date.month - 1] }})</span>
             </p>
             {% endfor %}
         </div>

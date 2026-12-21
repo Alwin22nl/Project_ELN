@@ -1419,6 +1419,7 @@ body {
     --app-surface: #ffffff;
     --app-background: #f2f6fc;
     --app-glow: rgba(201, 224, 255, 0.62);
+    --app-wave: #72b4ff;
     --app-topbar: rgba(248, 251, 255, 0.92);
     --app-card: rgba(255, 255, 255, 0.94);
     --app-table-header: #eaf0f8;
@@ -1440,6 +1441,7 @@ html[data-sidebar-theme="pink"] {
     --app-surface: #fffafd;
     --app-background: #fbf1f7;
     --app-glow: rgba(244, 194, 222, 0.65);
+    --app-wave: #e87bb5;
     --app-topbar: rgba(255, 247, 252, 0.94);
     --app-card: rgba(255, 250, 253, 0.96);
     --app-table-header: #f4dfeb;
@@ -1461,6 +1463,7 @@ html[data-sidebar-theme="green"] {
     --app-surface: #f9fffb;
     --app-background: #eff8f2;
     --app-glow: rgba(187, 230, 202, 0.65);
+    --app-wave: #4cc383;
     --app-topbar: rgba(246, 255, 249, 0.94);
     --app-card: rgba(249, 255, 251, 0.96);
     --app-table-header: #dcefe2;
@@ -1482,6 +1485,7 @@ html[data-sidebar-theme="yellow"] {
     --app-surface: #fffdf6;
     --app-background: #fbf7e9;
     --app-glow: rgba(245, 226, 159, 0.65);
+    --app-wave: #d9b034;
     --app-topbar: rgba(255, 252, 239, 0.94);
     --app-card: rgba(255, 253, 246, 0.96);
     --app-table-header: #f2e9cc;
@@ -1504,7 +1508,7 @@ body {
     margin: 0;
     color: var(--app-text);
     background:
-        radial-gradient(ellipse at 92% 18%, var(--app-glow), transparent 34rem),
+        radial-gradient(ellipse at 92% 0%, var(--app-glow), transparent 34rem) fixed,
         var(--app-background);
     font-family: "Segoe UI", Arial, sans-serif;
 }
@@ -1512,6 +1516,19 @@ body {
 .layout {
     display: flex;
     min-height: 100vh;
+    isolation: isolate;
+}
+
+.app-background-waves {
+    position: fixed;
+    z-index: -1;
+    top: 60px;
+    right: 0;
+    bottom: 0;
+    left: 276px;
+    width: calc(100% - 276px);
+    height: calc(100vh - 60px);
+    pointer-events: none;
 }
 
 .sidebar {
@@ -2024,7 +2041,7 @@ html[data-sidebar-theme="yellow"] .sidebar {
     height: 9px;
     border: 2px solid #f8fbff;
     border-radius: 50%;
-    background: var(--app-blue);
+    background: #e60000;
 }
 
 .notification-indicator.notification-hidden {
@@ -2061,6 +2078,116 @@ html[data-sidebar-theme="yellow"] .sidebar {
 
 .page :where(a) {
     color: var(--app-blue-strong);
+}
+
+.catalog-symbols {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.catalog-header {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.catalog-header h1 {
+    margin-bottom: 4px;
+}
+
+.catalog-header p {
+    margin: 0;
+    color: var(--app-muted);
+}
+
+.catalog-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr));
+    gap: 16px;
+    margin-top: 30px;
+}
+
+.page .catalog-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    min-height: 190px;
+    box-sizing: border-box;
+    padding: 20px;
+    border-color: var(--app-border);
+    border-radius: 14px;
+    background: var(--app-card);
+    color: var(--app-navy-deep);
+    text-align: left;
+    box-shadow: 0 4px 12px rgba(16, 43, 76, 0.08);
+}
+
+.page .catalog-card:hover {
+    background: var(--app-hover);
+    border-color: var(--app-blue-strong);
+}
+
+.page .catalog-card:focus-visible {
+    outline: 3px solid var(--app-focus);
+    outline-offset: 3px;
+}
+
+.catalog-icon,
+.catalog-card-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--app-accent-soft);
+    color: var(--app-blue-strong);
+}
+
+.catalog-icon svg,
+.catalog-card-arrow svg {
+    width: 27px;
+    height: 27px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.catalog-header-icon {
+    width: 58px;
+    height: 58px;
+}
+
+.catalog-card-name {
+    margin-top: 12px;
+    font-size: 19px;
+    line-height: 1.25;
+}
+
+.catalog-card-description {
+    margin-top: 5px;
+    color: var(--app-muted);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.catalog-card-arrow {
+    align-self: flex-end;
+    width: 30px;
+    height: 30px;
+    margin-top: auto;
+    border-radius: 50%;
+}
+
+.catalog-card-arrow svg {
+    width: 18px;
+    height: 18px;
 }
 
 /* Shared controls and cards */
@@ -2742,6 +2869,11 @@ html[data-sidebar-theme="yellow"] .sidebar {
 }
 
 @media (max-width: 960px) {
+    .app-background-waves {
+        left: 228px;
+        width: calc(100% - 228px);
+    }
+
     .sidebar {
         flex-basis: 228px;
         width: 228px;
@@ -2759,6 +2891,13 @@ html[data-sidebar-theme="yellow"] .sidebar {
 }
 
 @media (max-width: 700px) {
+    .app-background-waves {
+        top: 54px;
+        left: 0;
+        width: 100%;
+        height: calc(100vh - 54px);
+    }
+
     .layout {
         display: block;
     }

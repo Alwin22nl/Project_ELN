@@ -275,6 +275,30 @@
                 </div>
             </nav>
             <div class="app-main">
+                <svg class="app-background-waves" aria-hidden="true" focusable="false"
+                     viewBox="0 0 1143 708" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="app-wave-top" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="var(--app-wave)" stop-opacity=".20"/>
+                            <stop offset="1" stop-color="var(--app-wave)" stop-opacity=".02"/>
+                        </linearGradient>
+                        <linearGradient id="app-wave-bottom" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0" stop-color="var(--app-wave)" stop-opacity="0"/>
+                            <stop offset=".65" stop-color="var(--app-wave)" stop-opacity=".22"/>
+                        </linearGradient>
+                        <linearGradient id="app-wave-fade" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset=".44" stop-color="white" stop-opacity="0"/>
+                            <stop offset=".82" stop-color="white" stop-opacity="1"/>
+                        </linearGradient>
+                        <mask id="app-wave-top-mask" maskContentUnits="userSpaceOnUse">
+                            <rect width="1143" height="708" fill="url(#app-wave-fade)"/>
+                        </mask>
+                    </defs>
+                    <path class="app-wave-top" fill="url(#app-wave-top)" mask="url(#app-wave-top-mask)"
+                          d="M 510 36 C 650 48 686 113 812 106 C 925 99 1003 11 1143 52 L 1143 156 C 1043 157 948 88 812 106 C 686 123 635 68 510 36 Z"/>
+                    <path class="app-wave-bottom" fill="url(#app-wave-bottom)"
+                          d="M 650 708 C 800 655 977 635 1143 678 L 1143 708 Z"/>
+                </svg>
                 <header class="topbar">
                     {% if has_permission("batch_search.quick") %}
                     <form
@@ -292,8 +316,9 @@
                         >
                         <kbd>Ctrl + K</kbd>
                     </form>
+                    {% endif %}
                     <div class="topbar-actions">
-                        {% if session.get("user_id") %}
+                        {% if session.get("user_id") and (has_permission("batch_search.quick") or has_permission("test_catalog.view")) %}
                             <div class="topbar-notifications">
                                 <button
                                     type="button"
@@ -332,7 +357,6 @@
                             </div>
                         {% endif %}
                     </div>
-                    {% endif %}
                 </header>
                 <main class="content">
                     <div class="page">
@@ -359,6 +383,14 @@
                 </button>
             </div>
             <ul>
+                <li>
+                    A persistent notification highlights afterstorage batches
+                    ready to leave the oven until their removal is registered.
+                </li>
+                <li>
+                    The test overview has redesigned cards, and a themed
+                    background pattern now appears throughout the app.
+                </li>
                 <li>
                     The dashboard cards are reordered: Tensile, Hardness,
                     Curability, Adhesion, EPDM adhesion, Density, Initial tack,
@@ -489,10 +521,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const panel =
         document.getElementById("notificationPanel");
-    const indicator =
-        document.getElementById("notificationIndicator");
-
-
     function toggleNotificationPanel(event) {
 
         if (event) {
@@ -529,12 +557,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             );
             if (!response.ok) {
-                return;
+                throw new Error("HTTP error " + response.status);
             }
 
-            if (indicator) {
-                indicator.classList.add("notification-hidden");
-            }
+            await refreshNotifications();
         } catch (error) {
             console.error(
                 "Fout bij markeren van meldingen als gelezen:",
