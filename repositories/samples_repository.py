@@ -414,9 +414,8 @@ class SampleRepository:
                     samples.prod_date,
                     samples.product_id,
                     products.product_name,
-                    mix_batches.batch_nr AS mix_batch_nr
-                    samples.after_storage_required,
-                    products.product_name
+                    mix_batches.batch_nr AS mix_batch_nr,
+                    samples.after_storage_required
                 FROM samples
                 JOIN products
                 ON products.product_id = samples.product_id

@@ -533,7 +533,7 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertLess(query.index("GROUP BY"), query.index("LIMIT %s"))
         self.assertEqual(parameters, (12, 200))
 
-    def test_recent_batches_show_after_storage_requirement_in_last_column(self):
+    def test_batch_page_lists_recent_batches_with_optional_mix_batch(self):
         import app as app_module
 
         database = sqlite3.connect(":memory:")
@@ -542,15 +542,16 @@ class SampleRegistrationTests(unittest.TestCase):
         database.executescript(
             """
             CREATE TABLE products (product_id INTEGER, product_name TEXT);
+            CREATE TABLE mix_batches (mix_batch_id INTEGER, batch_nr TEXT);
             CREATE TABLE samples (
                 sample_id INTEGER, batch_nr TEXT, prod_date DATE,
-                product_id INTEGER, after_storage_required BOOLEAN
+                product_id INTEGER, after_storage_required BOOLEAN, mix_batch_id INTEGER
             );
             INSERT INTO products VALUES (12, 'Standard');
+            INSERT INTO mix_batches VALUES (41, 'MIX-41');
             INSERT INTO samples VALUES
-                (1, 'B-YES', '2026-01-01', 12, 1),
-                (2, 'B-NO', '2026-01-02', 12, 0),
-                (3, 'B-NULL', '2026-01-03', 12, NULL);
+                (1, 'B-YES', '2026-01-01', 12, 1, 41),
+                (2, 'B-NO', '2026-01-02', 12, 0, NULL);
             """
         )
 
@@ -562,6 +563,9 @@ class SampleRegistrationTests(unittest.TestCase):
         ), patch(
             "repositories.samples_repository.get_dict_cursor",
             side_effect=lambda connection: _SQLiteCursor(database.cursor())
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:
@@ -576,10 +580,9 @@ class SampleRegistrationTests(unittest.TestCase):
         self.assertEqual(
             table.rows,
             [
-                ["Batch", "Product", "Productie Datum", "After storage vereist"],
-                ["B-NULL", "Standard", "03-01-2026", ""],
-                ["B-NO", "Standard", "02-01-2026", ""],
-                ["B-YES", "Standard", "01-01-2026", "✓"],
+                ["Status", "Batch", "Mix-batch", "Product", "Vuldatum"],
+                ["", "B-NO", "—", "Standard", "02-01-2026"],
+                ["", "B-YES", "MIX-41", "Standard", "01-01-2026"],
             ]
         )
 
