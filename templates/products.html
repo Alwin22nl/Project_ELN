@@ -12,16 +12,23 @@ Zettex ELN
     <!-- LEFT PANEL -->
     <div class="left-panel">
         <h2>Product aanmaken</h2>
+        {% if error %}
+        <div class="form-error" role="alert">{{ error }}</div>
+        {% endif %}
         <form method="POST">
             <label>Product Code</label>
             <input 
                 type="text"
                 name="product_code"
+                value="{{ form_data.get('product_code', '') if form_data is not none else '' }}"
+                inputmode="numeric"
+                pattern="[0-9]+"
                 required>
             <label>Product Naam</label>
             <input 
                 type="text"
                 name="product_name"
+                value="{{ form_data.get('product_name', '') if form_data is not none else '' }}"
                 required>
             <hr>
             <h3>Vereiste Testen</h3>
@@ -31,14 +38,15 @@ Zettex ELN
                     type="checkbox"
                     name="required_tests"
                     value="{{ test.test_type_id }}"
-                    id="test_{{ test.test_type_id }}">
+                    id="test_{{ test.test_type_id }}"
+                    {% if form_data is not none and test.test_type_id|string in form_data.getlist('required_tests') %}checked{% endif %}>
                 <label for="test_{{ test.test_type_id }}">
                     {{ test.test_name }}
                 </label>
                 <input
                     type="number"
                     name="frequency_{{ test.test_type_id }}"
-                    value="1"
+                    value="{{ form_data.get('frequency_' ~ test.test_type_id, '1') if form_data is not none else '1' }}"
                     min="1"
                     style="width:80px;">
                 <span>

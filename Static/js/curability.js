@@ -45,6 +45,43 @@ document.addEventListener("change", function(event) {
 
 });
 
+const temperatureHumidityFields = new Set([
+    "temp_day1[]",
+    "rh_day1[]",
+    "temp_day7[]",
+    "rh_day7[]"
+]);
+
+document.addEventListener("keydown", function(event) {
+    if (
+        (event.code !== "Space" && event.key !== " ")
+        || event.defaultPrevented
+    ) {
+        return;
+    }
+
+    const field = event.target;
+    if (
+        !(field instanceof HTMLInputElement)
+        || !temperatureHumidityFields.has(field.name)
+        || field.value.includes("±")
+    ) {
+        return;
+    }
+
+    const selectionStart = field.selectionStart;
+    const selectionEnd = field.selectionEnd;
+    if (
+        selectionStart === null
+        || selectionEnd === null
+        || !field.value.slice(0, selectionStart).trim()
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    field.setRangeText(" ± ", selectionStart, selectionEnd, "end");
+});
 
 window.onload = function() {
     addBatchRow();

@@ -26,34 +26,53 @@ class DashboardRepository:
     def get_curability_schedule(self, cursor):
         cursor.execute(
             """
-            SELECT *
+            SELECT
+                curability_schedule.*,
+                curability_schedule.due_time <= LOCALTIMESTAMP AS can_remove
             FROM (
                 SELECT
                     samples.sample_id,
+                    curability_prep.curability_preparation_id,
                     CASE
-                        WHEN curability_preparation.afterstorage_id IS NOT NULL
+                        WHEN attempt_24h.removed_at IS NULL THEN '24h'
+                        WHEN attempt_7d.removed_at IS NULL THEN '7d'
+                    END AS stage,
+                    CASE
+                        WHEN curability_prep.afterstorage_id IS NOT NULL
                             THEN samples.batch_nr || ' AS'
                         ELSE samples.batch_nr
                     END AS batch_nr,
                     products.product_name,
                     samples.prod_date,
                     CASE
-                        WHEN curability_preparation.removed_24h_at IS NULL
+                        WHEN attempt_24h.removed_at IS NULL
                             THEN '24h sample Uithalen'
-                        WHEN curability_preparation.removed_7d_at IS NULL
+                        WHEN attempt_7d.removed_at IS NULL
                             THEN '7d sample Uithalen'
                     END AS action,
                     CASE
-                        WHEN curability_preparation.removed_24h_at IS NULL
-                            THEN curability_preparation.prepared_date + INTERVAL '1 day'
-                        WHEN curability_preparation.removed_7d_at IS NULL
-                            THEN curability_preparation.prepared_date + INTERVAL '7 days'
+                        WHEN attempt_24h.removed_at IS NULL
+                            THEN attempt_24h.prepared_at + INTERVAL '1 day'
+                        WHEN attempt_7d.removed_at IS NULL
+                            THEN attempt_7d.prepared_at + INTERVAL '7 days'
                     END AS due_time
                 FROM samples
                 JOIN products
                 ON products.product_id = samples.product_id
-                LEFT JOIN curability_preparation
-                ON curability_preparation.sample_id = samples.sample_id
+                LEFT JOIN curability_preparation AS curability_prep
+                ON curability_prep.sample_id = samples.sample_id
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
             ) curability_schedule
@@ -136,15 +155,19 @@ class DashboardRepository:
             ON rheology.sample_id = samples.sample_id
             WHERE
                 samples.prod_date <= CURRENT_DATE - INTERVAL '7 DAY'
-                AND MOD(
-                    samples.batch_sequence,
-                    (
-                        SELECT frequency
-                        FROM product_test_requirements
-                        WHERE product_id = samples.product_id
-                        AND test_type_id = 1
+                AND EXISTS (
+                    SELECT 1
+                    FROM product_test_requirements ptr
+                    WHERE ptr.product_id = samples.product_id
+                    AND ptr.test_type_id = 1
+                    AND (
+                        MOD(samples.batch_sequence, ptr.frequency) = 0
+                        OR (
+                            samples.use_updated_test_eligibility
+                            AND samples.batch_sequence = 1
+                        )
                     )
-                )=0
+                )
                 AND rheology.sample_id IS NULL
             UNION ALL
             SELECT
@@ -163,6 +186,19 @@ class DashboardRepository:
             WHERE
             after_storage.removed_from_oven IS NOT NULL
             AND rheology.afterstorage_id IS NULL
+            AND (
+                NOT samples.use_updated_test_eligibility
+                OR EXISTS (
+                    SELECT 1
+                    FROM product_test_requirements ptr
+                    WHERE ptr.product_id = samples.product_id
+                    AND ptr.test_type_id = 1
+                    AND (
+                        samples.batch_sequence = 1
+                        OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                    )
+                )
+            )
             ORDER BY 
                 prod_date,
                 sample_id
@@ -188,15 +224,19 @@ class DashboardRepository:
             ON skinformation.sample_id = samples.sample_id
             WHERE
                 samples.prod_date <= CURRENT_DATE - INTERVAL '7 DAY'
-                AND MOD(
-                    samples.batch_sequence,
-                    (
-                        SELECT frequency
-                        FROM product_test_requirements
-                        WHERE product_id = samples.product_id
-                        AND test_type_id = 9
+                AND EXISTS (
+                    SELECT 1
+                    FROM product_test_requirements ptr
+                    WHERE ptr.product_id = samples.product_id
+                    AND ptr.test_type_id = 9
+                    AND (
+                        MOD(samples.batch_sequence, ptr.frequency) = 0
+                        OR (
+                            samples.use_updated_test_eligibility
+                            AND samples.batch_sequence = 1
+                        )
                     )
-                )=0
+                )
                 AND skinformation.sample_id IS NULL
             UNION ALL
             SELECT
@@ -215,6 +255,19 @@ class DashboardRepository:
             WHERE
             after_storage.removed_from_oven IS NOT NULL
             AND skinformation.afterstorage_id IS NULL
+            AND (
+                NOT samples.use_updated_test_eligibility
+                OR EXISTS (
+                    SELECT 1
+                    FROM product_test_requirements ptr
+                    WHERE ptr.product_id = samples.product_id
+                    AND ptr.test_type_id = 9
+                    AND (
+                        samples.batch_sequence = 1
+                        OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                    )
+                )
+            )
             ORDER BY 
                 prod_date,
                 sample_id
@@ -239,15 +292,19 @@ class DashboardRepository:
             ON initial_tack.sample_id = samples.sample_id
             WHERE
             samples.prod_date <= CURRENT_DATE - INTERVAL '7 DAY'
-            AND MOD(
-                samples.batch_sequence,
-                (
-                    SELECT frequency
-                    FROM product_test_requirements
-                    WHERE product_id = samples.product_id
-                    AND test_type_id = 8
+            AND EXISTS (
+                SELECT 1
+                FROM product_test_requirements ptr
+                WHERE ptr.product_id = samples.product_id
+                AND ptr.test_type_id = 8
+                AND (
+                    MOD(samples.batch_sequence, ptr.frequency) = 0
+                    OR (
+                        samples.use_updated_test_eligibility
+                        AND samples.batch_sequence = 1
+                    )
                 )
-            )=0
+            )
             AND initial_tack.sample_id IS NULL
             ORDER BY samples.prod_date, samples.sample_id;
             """
@@ -296,21 +353,30 @@ class DashboardRepository:
                 ON tensile_strength.sample_id = samples.sample_id
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
-                    AND (
-                        samples.batch_sequence = 1
-                        OR MOD(
-                            samples.batch_sequence,
-                            (
-                                SELECT frequency
-                                FROM product_test_requirements
-                                WHERE product_id = samples.product_id
-                                AND test_type_id = 5
+                    AND EXISTS (
+                        SELECT 1
+                        FROM product_test_requirements ptr
+                        WHERE ptr.product_id = samples.product_id
+                        AND ptr.test_type_id = 5
+                        AND (
+                            MOD(samples.batch_sequence, ptr.frequency) = 0
+                            OR (
+                                samples.use_updated_test_eligibility
+                                AND samples.batch_sequence = 1
                             )
-                        ) = 0
+                        )
                     )
             ) tensile_tasks
             WHERE action IS NOT NULL        
-            ORDER BY prod_date, sample_id
+            ORDER BY
+                CASE action
+                    WHEN 'Opmeten' THEN 0
+                    WHEN 'Testen' THEN 1
+                    WHEN 'Inzetten' THEN 2
+                    ELSE 3
+                END,
+                prod_date,
+                sample_id
             LIMIT 25;
             """
         )
@@ -346,18 +412,29 @@ class DashboardRepository:
                 ON shore_a.sample_id = samples.sample_id
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
-                    AND MOD(
-                        samples.batch_sequence,
-                        (
-                            SELECT frequency
-                            FROM product_test_requirements
-                            WHERE product_id = samples.product_id
-                            AND test_type_id = 3
+                    AND EXISTS (
+                        SELECT 1
+                        FROM product_test_requirements ptr
+                        WHERE ptr.product_id = samples.product_id
+                        AND ptr.test_type_id = 3
+                        AND (
+                            MOD(samples.batch_sequence, ptr.frequency) = 0
+                            OR (
+                                samples.use_updated_test_eligibility
+                                AND samples.batch_sequence = 1
+                            )
                         )
-                    ) = 0
+                    )
             ) shore_a_tasks
             WHERE action IS NOT NULL
-            ORDER BY prod_date, sample_id
+            ORDER BY
+                CASE action
+                    WHEN 'Testen' THEN 0
+                    WHEN 'Inzetten' THEN 1
+                    ELSE 2
+                END,
+                prod_date,
+                sample_id
             LIMIT 25;
             """
         )
@@ -490,10 +567,10 @@ class DashboardRepository:
                     products.product_name,
                     NULL::INTEGER AS afterstorage_id,
                     CASE
-                        WHEN curability_preparation.prepared_date IS NULL
+                        WHEN curability_prep.curability_preparation_id IS NULL
                             THEN 'Inzetten'
-                        WHEN curability_preparation.removed_24h_at IS NOT NULL
-                        AND curability_preparation.removed_7d_at IS NOT NULL
+                        WHEN attempt_24h.removed_at IS NOT NULL
+                        AND attempt_7d.removed_at IS NOT NULL
                         AND (
                             curability.day_1 IS NULL
                             OR curability.day_7 IS NULL
@@ -504,10 +581,24 @@ class DashboardRepository:
                 FROM samples
                 JOIN products
                 ON products.product_id = samples.product_id
-                LEFT JOIN curability_preparation
-                ON curability_preparation.sample_id = samples.sample_id
+                LEFT JOIN curability_preparation AS curability_prep
+                ON curability_prep.sample_id = samples.sample_id
+                AND curability_prep.afterstorage_id IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 LEFT JOIN curability
                 ON curability.sample_id = samples.sample_id
+                AND curability.afterstorage_id IS NULL
                 WHERE
                     samples.prod_date <= CURRENT_DATE - INTERVAL '7 days'
                     AND EXISTS (
@@ -515,6 +606,11 @@ class DashboardRepository:
                         FROM product_test_requirements ptr
                         WHERE ptr.product_id = samples.product_id
                         AND ptr.test_type_id = 2
+                        AND (
+                            NOT samples.use_updated_test_eligibility
+                            OR samples.batch_sequence = 1
+                            OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                        )
                     )
             ) curability_measure_tasks
             WHERE action = 'Inzetten'
@@ -531,8 +627,8 @@ class DashboardRepository:
                         CASE
                             WHEN curability_prep.afterstorage_id IS NULL
                                 THEN 'Inzetten'
-                            WHEN curability_prep.removed_24h_at IS NOT NULL
-                            AND curability_prep.removed_7d_at IS NOT NULL
+                            WHEN attempt_24h.removed_at IS NOT NULL
+                            AND attempt_7d.removed_at IS NOT NULL
                             AND (
                                 curability.day_1 IS NULL
                                 OR curability.day_7 IS NULL
@@ -549,8 +645,31 @@ class DashboardRepository:
                 ON products.product_id = samples.product_id
                 LEFT JOIN curability_preparation AS curability_prep
                 ON curability_prep.afterstorage_id = after_storage.afterstorage_id
+                LEFT JOIN curability_stage_attempt AS attempt_24h
+                ON attempt_24h.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_24h.stage = '24h'
+                AND attempt_24h.failed_at IS NULL
+                AND attempt_24h.discarded_at IS NULL
+                LEFT JOIN curability_stage_attempt AS attempt_7d
+                ON attempt_7d.curability_preparation_id =
+                    curability_prep.curability_preparation_id
+                AND attempt_7d.stage = '7d'
+                AND attempt_7d.failed_at IS NULL
+                AND attempt_7d.discarded_at IS NULL
                 WHERE
                 after_storage.removed_from_oven IS NOT NULL
+                AND EXISTS (
+                    SELECT 1
+                    FROM product_test_requirements ptr
+                    WHERE ptr.product_id = samples.product_id
+                    AND ptr.test_type_id = 2
+                    AND (
+                        NOT samples.use_updated_test_eligibility
+                        OR samples.batch_sequence = 1
+                        OR MOD(samples.batch_sequence, ptr.frequency) = 0
+                    )
+                )
                 ) curability_as_tasks 
                 WHERE action = 'Inzetten'
             ORDER BY prod_date, sample_id

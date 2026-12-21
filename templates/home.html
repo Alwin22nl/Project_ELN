@@ -27,6 +27,10 @@ Zettex ELN
     <p>Hieronder alle openstaande taken.</p>
 </div>
 
+<div
+    id="dashboard-curability-schedule-refresh"
+    data-dashboard-refresh-region
+>
 {% if curability_schedule and has_permission("test.curability") %}
 <div class="dashboard-card full-width">
     <div class="dashboard-card-header">
@@ -63,7 +67,38 @@ Zettex ELN
                     {{ row.due_time.strftime('%H:%M') if row.due_time else "" }}
                 </td>
                 <td>
-                    {{ row.action }}
+                    <div class="dashboard-curability-action">
+                        <span class="dashboard-curability-action-label">
+                            {{ row.action }}
+                        </span>
+                        {% if row.can_remove %}
+                            {% set removal_endpoint =
+                                "curability.curability_remove_24h"
+                                if row.stage == "24h"
+                                else "curability.curability_remove_7d"
+                            %}
+                            <form
+                                method="POST"
+                                class="dashboard-curability-removal-form"
+                                action="{{ url_for(
+                                    removal_endpoint,
+                                    curability_preparation_id=row.curability_preparation_id
+                                ) }}"
+                            >
+                                <input
+                                    type="hidden"
+                                    name="return_to"
+                                    value="dashboard"
+                                >
+                                <button
+                                    type="submit"
+                                    class="dashboard-curability-removal-button"
+                                >
+                                    Markeer als uitgehaald
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
                 </td>
             </tr>
 
@@ -83,6 +118,7 @@ Zettex ELN
 
 </div>
 {% endif %}
+</div>
 <br>
 <div class="dashboard-grid">
 
@@ -128,11 +164,11 @@ Zettex ELN
     </div>
     {% endif %}
 
-    <!-- Shore A -->
+    <!-- Hardheid -->
     {% if shore_a and has_permission("test.shore_a") %}
     <div class="dashboard-card">
         <div class="dashboard-card-header">
-            <h2><a href="{{ url_for('shore_a.shore_a') }}">Shore A</a></h2>
+            <h2><a href="{{ url_for('shore_a.shore_a') }}">Hardheid</a></h2>
             {{ dashboard_card_toggle() }}
         </div>
         <table class="task-table">
@@ -161,7 +197,7 @@ Zettex ELN
             {% else %}
                 <tr>
                     <td colspan="4">
-                        geen Shore A acties gepland
+                        geen hardheidsacties gepland
                     </td>
                 </tr>
             {% endfor %}
@@ -411,6 +447,7 @@ Zettex ELN
     </div>
     {% endif %}
 
+</div>
 </div>
 
 <script>

@@ -8,9 +8,10 @@ from flask import (
     flash
 )
 
-from helper import permission_required
+from helper import has_permission, permission_required
 
 from repositories.dashboard_repository import DashboardRepository
+from repositories.skinformation_repository import SkinformationRepository
 from services.dashboard_service import DashboardService
 
 dashboard_bp = Blueprint(
@@ -20,11 +21,17 @@ dashboard_bp = Blueprint(
 
 repository = DashboardRepository()
 service = DashboardService(repository)
+skinformation_repository = SkinformationRepository()
 
 @dashboard_bp.route("/")
 @permission_required("dashboard.view")
 def dashboard():
     context = service.get_dashboard_context()
+    context["skinformation_draft_exists"] = (
+        skinformation_repository.has_active_draft(session["user_id"])
+        if has_permission("test.skinformation")
+        else False
+    )
 
     return render_template(
         "home.html",

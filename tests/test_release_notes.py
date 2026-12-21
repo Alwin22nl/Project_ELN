@@ -15,6 +15,9 @@ class ReleaseNotesTests(unittest.TestCase):
         ), patch(
             "routes.dashboard.service.get_dashboard_context",
             return_value={}
+        ), patch(
+            "routes.dashboard.skinformation_repository.has_active_draft",
+            return_value=False
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:

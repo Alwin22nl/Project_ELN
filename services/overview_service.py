@@ -18,12 +18,12 @@ class OverviewService:
         if 1 in required_tests:
             columns.extend([
                 ("Yield Stress", "yield_stress"),
-                ("Vis @10", "vis_at_10")
+                ("Viscositeit @ 10", "vis_at_10")
             ])
 
             as_columns.extend([
                 ("Yield Stress (AS)", "yield_stress_as"),
-                ("Vis @10 (AS)", "vis_at_10_as")
+                ("Viscositeit @ 10 (AS)", "vis_at_10_as")
             ])
 
         if 8 in required_tests:
@@ -34,13 +34,13 @@ class OverviewService:
         if 9 in required_tests:
             columns.extend([
                 ("Tack Free", "tack_free_time"),
-                ("Skin Formation", "skinformation_time")
+                ("Huidvorming", "skinformation_time")
             ])
 
             as_columns.extend([
                 ("Tack Free (AS)", "tack_free_time_as"),
                 (
-                    "Skin Formation (AS)",
+                    "Huidvorming (AS)",
                     "skinformation_time_as"
                 )
             ])
@@ -58,7 +58,7 @@ class OverviewService:
 
         if 3 in required_tests:
             columns.append(
-                ("Shore A", "shore_a_avg")
+                ("Hardheid", "shore_a_avg")
             )
 
         if 5 in required_tests:

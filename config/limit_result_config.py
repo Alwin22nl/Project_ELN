@@ -9,10 +9,10 @@ LIMIT_RESULT_CONFIG = {
     },
 
     "shore_a": {
-        "label": "Shore A",
+        "label": "Hardheid",
         "has_afterstorage": False,
         "fields": {
-            "shore_a_avg": "Shore A Gemiddelde"
+            "shore_a_avg": "Hardheid gemiddelde"
         }
     },
 

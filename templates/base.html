@@ -159,7 +159,13 @@
                     class="nav-link {% if request.endpoint == 'batch_search.batch_search' %}active{% endif %}"
                     href="{{ url_for('batch_search.batch_search') }}"
                 >
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    <button
+                        class="global-search-submit"
+                        type="submit"
+                        aria-label="Zoeken"
+                    >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                    </button>
                     <span>Batch Zoeken</span>
                 </a>
                 {% endif %}
@@ -853,4 +859,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 });
 </script>
+{% if request.endpoint != "authentication.login" %}
+<script src="{{ url_for('static', filename='js/form_enter_navigation.js') }}"></script>
+{% endif %}
 </html>

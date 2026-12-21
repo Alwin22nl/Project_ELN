@@ -349,6 +349,12 @@ class LimitProcessingTests(unittest.TestCase):
                 },
                 operator_id=2
             )
+            density_result = repository.add_result.call_args.args[0]
+            self.assertEqual(density_result.vessel_volume, 50.0)
+            self.assertEqual(
+                repository.add_result.call_args.args[1],
+                0.2
+            )
 
             repository = Mock()
             repository.shore_a_exists.return_value = False
@@ -374,6 +380,9 @@ class LimitProcessingTests(unittest.TestCase):
 
             repository = Mock()
             repository.skinformation_exists.return_value = False
+            repository.get_available_samples.return_value = [
+                {"sample_id": 4, "afterstorage_id": None}
+            ]
             SkinformationService(repository).submit_result(MultiValueForm({
                 "sample_id[]": ["4"], "afterstorage_id[]": [""],
                 "remark[]": [""], "skinformation_time[]": ["10"],

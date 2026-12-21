@@ -29,7 +29,19 @@ class SharedAppShellTests(unittest.TestCase):
                         "batch_nr": "B-24",
                         "prod_date": datetime(2026, 12, 1),
                         "due_time": datetime(2026, 12, 8, 14, 28),
-                        "action": "7d sample Uithalen"
+                        "action": "7d sample Uithalen",
+                        "curability_preparation_id": 42,
+                        "stage": "7d",
+                        "can_remove": True
+                    },
+                    {
+                        "batch_nr": "B-25",
+                        "prod_date": datetime(2026, 12, 1),
+                        "due_time": datetime(2026, 12, 8, 16, 0),
+                        "action": "24h sample Uithalen",
+                        "curability_preparation_id": 43,
+                        "stage": "24h",
+                        "can_remove": False
                     }
                 ],
                 "after_storage_schedule": [
@@ -51,6 +63,9 @@ class SharedAppShellTests(unittest.TestCase):
                     }
                 ]
             }
+        ), patch(
+            "routes.dashboard.skinformation_repository.has_active_draft",
+            return_value=False
         ):
             client = app_module.app.test_client()
             with client.session_transaction() as session:

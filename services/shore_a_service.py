@@ -1,7 +1,6 @@
-from datetime import datetime
-
 from models.shore_a import ShoreAPrepResult, ShoreATestResult
 from services.limit_processing_service import get_limit_processing_service
+from services.preparation_date import parse_preparation_date
 
 class ShoreAService:
     def __init__(self, repository):
@@ -33,7 +32,7 @@ class ShoreAService:
 
     def submit_prep_results(self, form, operator_id):
         sample_ids = self._get_prep_sample_ids(form)
-        prepared_date = self._get_prepared_date(form)
+        prepared_date = parse_preparation_date(form.get("prepared_date"))
         remark = form.get("remark", "")
 
         results = [
@@ -87,16 +86,6 @@ class ShoreAService:
             raise ValueError("Dezelfde batch is meerdere keren geselecteerd.")
 
         return sample_ids
-
-    @staticmethod
-    def _get_prepared_date(form):
-        try:
-            return datetime.strptime(
-                form["prepared_date"],
-                "%Y-%m-%dT%H:%M"
-            )
-        except (KeyError, TypeError, ValueError):
-            raise ValueError("Voer een geldige datum en tijd in.")
 
     def get_samples_for_test(self):
         samples = self.repository.get_samples_for_test()

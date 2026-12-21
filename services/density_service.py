@@ -1,6 +1,8 @@
 from models.density import DensityResult
 from services.limit_processing_service import get_limit_processing_service
 
+DENSITY_VESSEL_VOLUME_ML = 50.0
+
 class DensityService:
     def __init__(self, repository):
         self.repository = repository
@@ -17,7 +19,7 @@ class DensityService:
             remark=form["remark"],
             vessel_empty=float(form["vessel_empty"]),
             vessel_full=float(form["vessel_full"]),
-            vessel_volume=float(form["vessel_volume"]),
+            vessel_volume=DENSITY_VESSEL_VOLUME_ML,
         )
         density_product = result.calculate_density()
         self.repository.add_result(result, density_product)

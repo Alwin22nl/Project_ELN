@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 import math
 import re
 from models.mix_batch import MixBatch
+from datetime import date, datetime
 from models.samples import Samples
 
 
@@ -97,6 +98,9 @@ class SamplesService:
     def register_sample(self, form):
         batch_nr = form.get("batch_nr", "").strip()
         raw_product_id = form.get("product_id", "").strip()
+
+        if len(batch_nr) > 25:
+            return "Batch Nummer mag maximaal 25 tekens bevatten."
 
         try:
             product_id = int(raw_product_id)
@@ -284,80 +288,16 @@ class SamplesService:
         products = self.repository.get_products()
         samples = self.repository.get_recent_samples()
 
-        if not samples:
-            return products, []
-
-        sample_ids = [
-            sample["sample_id"]
-            for sample in samples
-        ]
-
-        product_ids = list([
-            sample["product_id"]
-            for sample in samples
-        ])
-
-        requirements = self.repository.get_required_tests(
-            product_ids
-        )
-
-        completed_tests = {}
-
-        completed_rows = self.repository.get_completed_tests(
-            sample_ids
-        )
-
-        required_tests = {}
-
-        for row in requirements:
-            required_tests.setdefault(
-                row["product_id"],
-                set()
-            ).add(
-                row["test_type_id"]
-            )
-
-        sample_list = []
-        current_date = date.today()
-
-        for sample in samples:
-            due_date = (
-                sample["prod_date"]
-                + timedelta(days=7)
-            )
-
-            required = required_tests.get(
-                sample["sample_id"],
-                set()
-            )
-
-            completed = completed_tests.get(
-                sample["sample_id"],
-                set()
-            )
-
-            all_tests_completed = (
-                bool(required)
-                and required.issubset(completed)
-            )
-
-            if all_tests_completed:
-                status = "🟢 Completed"
-
-            elif current_date < due_date:
-                status = "🔴 Wait with Testing"
-
-            else: 
-                status = "🟠 Available for Testing / in progress"
-
-            sample_list.append({
+        sample_list = [
+            {
                 "batch_nr": sample["batch_nr"],
                 "product": sample["product_name"],
                 "mix_batch_nr": sample.get("mix_batch_nr"),
                 "prod_date": sample["prod_date"],
-                "due_date": due_date,
-                "status": status,
-            })
+                "after_storage_required": sample["after_storage_required"],
+            }
+            for sample in samples
+        ]
 
         return products, sample_list
 

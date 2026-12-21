@@ -184,12 +184,14 @@ class TensileRepository:
             AND samples.prod_date <= CURRENT_DATE - 7
             AND
             (
-                samples.batch_sequence = 1
-                OR
                 MOD(
                     samples.batch_sequence,
                     product_test_requirements.frequency
                 ) = 0
+                OR (
+                    samples.use_updated_test_eligibility
+                    AND samples.batch_sequence = 1
+                )
             )
             ORDER BY samples.product_id, samples.sample_id;
             """

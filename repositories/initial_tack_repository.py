@@ -117,10 +117,13 @@ class InitialTackRepository:
                 ON initial_tack.sample_id = samples.sample_id
                 WHERE ptr.test_type_id = 8
                 AND samples.prod_date <= CURRENT_DATE - 7
-                AND MOD(
-                    samples.batch_sequence,
-                    ptr.frequency
-                ) = 0
+                AND (
+                    MOD(samples.batch_sequence, ptr.frequency) = 0
+                    OR (
+                        samples.use_updated_test_eligibility
+                        AND samples.batch_sequence = 1
+                    )
+                )
                 AND initial_tack.sample_id IS NULL
                 ORDER BY products.product_name, samples.sample_id
                 """
