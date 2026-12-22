@@ -228,6 +228,26 @@ class BatchSearchMixPageTests(unittest.TestCase):
                 session["role"] = "admin"
             return client.post("/batch_search", data={"batch_nr": batch_nr})
 
+    def test_curability_averages_use_three_decimals_for_both_stages(self):
+        repository = Mock()
+        repository.get_mix_batches.return_value = []
+        repository.get_batch_group.return_value = [sample(1, "LOT A")]
+        repository.get_required_tests.return_value = [2, 4]
+        repository.get_curability.side_effect = lambda ids, afterstorage: (
+            [{"day_1": 0, "day_7": 1.23456}]
+            if afterstorage else [{"day_1": 1.2, "day_7": None}]
+        )
+        repository.get_density.return_value = [{"density_product": 1.5}]
+
+        response = self.post_search(repository)
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertRegex(html, r"<strong>24h:</strong>\s*1,200")
+        self.assertRegex(html, r"<strong>24h:</strong>\s*0,000")
+        self.assertRegex(html, r"<strong>7d:</strong>\s*1,235")
+        self.assertRegex(html, r"<strong>7d:</strong>\s*-")
+        self.assertRegex(html, r"<strong>Density:</strong>\s*1\.5")
+
     def test_mix_only_shows_zero_moisture_and_escaped_remark(self):
         repository = Mock()
         repository.get_mix_batches.return_value = [

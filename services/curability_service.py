@@ -125,6 +125,21 @@ class CurabilityService:
 
         return stages, reason, prepared_at
 
+    @staticmethod
+    def _parse_condition_value(value):
+        value = value.strip()
+        parts = value.split("±")
+        if len(parts) not in (1, 2):
+            raise ValueError("Voer een getal in, eventueel met ± en een afwijking.")
+        try:
+            for part in parts:
+                float(part)
+        except ValueError:
+            raise ValueError(
+                "Voer een getal in, eventueel met ± en een afwijking."
+            ) from None
+        return value
+
     def submit_test_result(self, form, operator_id):
         sample_ids = form.getlist("sample_id[]")
         afterstorage_ids = form.getlist("afterstorage_id[]")
@@ -164,11 +179,11 @@ class CurabilityService:
                 afterstorage_id=afterstorage_id,
                 remark=remarks[i],
                 day_1=float(day_1s[i]),
-                temp_day1=float(temp_day1s[i]),
-                rh_day1=float(rh_day1s[i]),
+                temp_day1=self._parse_condition_value(temp_day1s[i]),
+                rh_day1=self._parse_condition_value(rh_day1s[i]),
                 day_7=float(day_7s[i]),
-                temp_day7=float(temp_day7s[i]),
-                rh_day7=float(rh_day7s[i])
+                temp_day7=self._parse_condition_value(temp_day7s[i]),
+                rh_day7=self._parse_condition_value(rh_day7s[i])
             )
 
             results.append(result)

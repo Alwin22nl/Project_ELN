@@ -1,7 +1,11 @@
+import re
 import sqlite3
+import subprocess
+import tempfile
 import unittest
 from datetime import date
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest.mock import Mock, patch
 from datetime import date
 from decimal import Decimal
@@ -10,6 +14,7 @@ from config.permissions import PERMISSION_KEYS
 from repositories.samples_repository import SampleRepository
 from services.samples_service import SamplesService
 from tests.auth_test_helpers import mock_active_user_access
+from tests.test_mix_weight_calculator import find_browser
 
 
 class SampleRegistrationTests(unittest.TestCase):
@@ -587,6 +592,169 @@ class SampleRegistrationTests(unittest.TestCase):
                 ["B-YES", "MIX-41", "Standard", "01-01-2026", "✓"],
             ]
         )
+
+
+class MixBatchSelectionBrowserTests(unittest.TestCase):
+    def render_registration(self, form=None):
+        import app as app_module
+
+        products = [
+            {"product_id": 1, "product_name": "ms Polymer"},
+            {"product_id": 2, "product_name": "Purchased"},
+            {"product_id": 3, "product_name": "MS Sealant"},
+        ]
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role", return_value=PERMISSION_KEYS
+        ), patch(
+            "routes.samples.service.get_overview", return_value=(products, [])
+        ), patch(
+            "routes.samples.service.register_sample", return_value="Validatiefout"
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+            if form is None:
+                response = client.get("/sample")
+            else:
+                response = client.post("/sample", data=form)
+        self.assertEqual(response.status_code, 200)
+        fragment = re.search(
+            r'(<nav\s+class="batch-tabs".*?</script>)',
+            response.get_data(as_text=True),
+            re.DOTALL,
+        )
+        self.assertIsNotNone(fragment)
+        return fragment.group(1)
+
+    def run_browser_scenario(self, fragment, scenario):
+        browser = find_browser()
+        if not browser:
+            self.skipTest("Chrome, Chromium or Edge is required")
+        fixture = """
+<!doctype html><html><body>
+<script>
+window.requests = [];
+window.fetch = url => new Promise((resolve, reject) => requests.push({url, resolve, reject}));
+function answer(index, rows) {
+    requests[index].resolve({ok: true, json: () => Promise.resolve(rows)});
+}
+const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+function check(condition, message) { if (!condition) throw new Error(message); }
+</script>
+FRAGMENT
+<script>
+window.addEventListener("load", async () => {
+    try {
+        SCENARIO
+        document.body.dataset.testResult = "passed";
+    } catch (error) {
+        document.body.dataset.testResult = "failed: " + error.message;
+    }
+});
+</script></body></html>
+""".replace("FRAGMENT", fragment).replace("SCENARIO", scenario)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "batch.html"
+            path.write_text(fixture, encoding="utf-8")
+            result = subprocess.run(
+                [
+                    browser, "--headless", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking",
+                    "--user-data-dir=" + str(Path(directory) / "profile"),
+                    "--virtual-time-budget=5000", "--dump-dom", path.as_uri(),
+                ],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        match = re.search(r'data-test-result="([^"]*)"', result.stdout)
+        self.assertIsNotNone(match, "Browser interaction test did not finish")
+        self.assertEqual(match.group(1), "passed")
+
+    def test_product_defaults_and_stale_responses(self):
+        self.run_browser_scenario(self.render_registration(), """
+        const product = document.getElementById("create_product_id");
+        const mix = document.getElementById("mix_batch_id");
+        const controls = document.getElementById("mix-batch-controls");
+        const choose = id => { product.value = id; product.dispatchEvent(new Event("change")); };
+        check(controls.hidden, "selector visible before product selection");
+        choose("1");
+        check(!controls.hidden && mix.value === "", "lowercase MS did not default to automatic");
+        mix.value = "none"; mix.dispatchEvent(new Event("change"));
+        answer(0, [{mix_batch_id: 41, batch_nr: "FIRST", mix_date: "2026-01-01"}]);
+        await settle();
+        check(mix.value === "none", "loading overwrote manual choice");
+        mix.value = "41"; mix.dispatchEvent(new Event("change"));
+        choose("2");
+        check(mix.value === "none", "non-MS did not default to no mix");
+        choose("3");
+        check(mix.value === "", "MS did not reset to automatic");
+        answer(1, [{mix_batch_id: 42, batch_nr: "STALE", mix_date: "2026-01-01"}]);
+        answer(2, [{mix_batch_id: 43, batch_nr: "CURRENT", mix_date: "2026-01-01"}]);
+        await settle();
+        check(!Array.from(mix.options).some(option => option.value === "42"), "stale result used");
+        check(Array.from(mix.options).some(option => option.value === "43"), "current result missing");
+        product.querySelector('option[value=""]').disabled = false;
+        choose("");
+        check(controls.hidden, "selector visible after clearing product");
+        """)
+
+    def test_validation_errors_restore_all_choice_types(self):
+        for product_id, choice in (("2", ""), ("3", "none"), ("3", "41")):
+            with self.subTest(product=product_id, choice=choice):
+                fragment = self.render_registration({
+                    "batch_nr": "B-1", "prod_date": "2026-12-01",
+                    "product_id": product_id, "mix_batch_id": choice,
+                })
+                self.run_browser_scenario(fragment, """
+        const mix = document.getElementById("mix_batch_id");
+        const controls = document.getElementById("mix-batch-controls");
+        check(!controls.hidden, "selector hidden after validation error");
+        check(mix.value === EXPECTED, "submitted selection not restored");
+        answer(0, [{mix_batch_id: 41, batch_nr: "MATCH", mix_date: "2026-01-01"}]);
+        await settle();
+        check(mix.value === EXPECTED && mix.checkValidity(), "selection changed after loading");
+        """.replace("EXPECTED", '"' + choice + '"'))
+
+    def test_loading_failure_retry_and_unavailable_selection(self):
+        form = {
+            "batch_nr": "B-1", "prod_date": "2026-12-01",
+            "product_id": "3", "mix_batch_id": "41",
+        }
+        fragment = self.render_registration(form)
+        self.run_browser_scenario(fragment, """
+        const mix = document.getElementById("mix_batch_id");
+        const error = document.getElementById("mix-batch-error");
+        requests[0].reject(new Error("network"));
+        await settle();
+        check(!error.hidden && mix.value === "41", "failure lost choice or error");
+        check(!mix.checkValidity(), "unresolved manual choice can be submitted");
+        document.getElementById("mix-batch-retry").click();
+        answer(1, [{mix_batch_id: 41, batch_nr: "MATCH", mix_date: "2026-01-01"}]);
+        await settle();
+        check(error.hidden && mix.value === "41" && mix.checkValidity(), "retry did not restore choice");
+        """)
+        self.run_browser_scenario(fragment, """
+        const mix = document.getElementById("mix_batch_id");
+        const error = document.getElementById("mix-batch-error");
+        answer(0, [null]);
+        await settle();
+        check(!error.hidden && mix.value === "41", "invalid response lost choice");
+        check(!mix.checkValidity(), "unresolved manual choice can be submitted");
+        """)
+        self.run_browser_scenario(fragment, """
+        const mix = document.getElementById("mix_batch_id");
+        const unavailable = document.getElementById("mix-batch-unavailable");
+        answer(0, []);
+        await settle();
+        check(!unavailable.hidden && mix.value === "41", "missing selection not shown");
+        check(!mix.checkValidity(), "missing selection can be submitted");
+        mix.value = "none"; mix.dispatchEvent(new Event("change"));
+        check(unavailable.hidden && mix.checkValidity(), "new choice not accepted");
+        """)
 
 
 class _SQLiteCursor:

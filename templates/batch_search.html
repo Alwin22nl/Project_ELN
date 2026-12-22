@@ -84,7 +84,11 @@ Zettex ELN
                 {% for name, value in test["values"].items() %}
                     <strong>{{ name }}:</strong>
                     {% if value is not none %}
-                        {{ value }}
+                        {% if test.test_name in ["Curability", "Curability (after storage)"] and name in ["24h", "7d"] %}
+                            {{ value|curability_thickness }}
+                        {% else %}
+                            {{ value }}
+                        {% endif %}
                     {% else %}
                         -
                     {% endif %}

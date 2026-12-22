@@ -78,23 +78,33 @@ Batchbeheer
                     {% endfor %}
                 </select>
 
-                <label for="mix_batch_id">Mix-batch koppelen</label>
-                <select
-                    id="mix_batch_id"
-                    name="mix_batch_id"
-                    data-mix-batches-url="{{ url_for('sample.get_mix_batches') }}"
-                    data-selected-mix-batch="{{ form_data.get('mix_batch_id', '') }}"
-                >
-                    <option value="">Automatisch koppelen indien mogelijk</option>
-                    <option
-                        value="none"
-                        {% if form_data.get('mix_batch_id') == 'none' %}selected{% endif %}
-                    >Geen Mix-batch (bijvoorbeeld ingekocht product)</option>
-                </select>
-                <small class="form-help">
-                    Een passende Mix-batch wordt automatisch gekoppeld op basis van het batchnummer.
-                    Kies hier handmatig een Mix-batch als dat nodig is.
-                </small>
+                <div id="mix-batch-controls" {% if not form_data.get('product_id') %}hidden{% endif %}>
+                    <label for="mix_batch_id">Mix-batch koppelen</label>
+                    <select
+                        id="mix_batch_id"
+                        name="mix_batch_id"
+                        data-mix-batches-url="{{ url_for('sample.get_mix_batches') }}"
+                        data-selected-mix-batch="{{ form_data.get('mix_batch_id', '') }}"
+                        data-restore-selection="{{ 'true' if 'mix_batch_id' in form_data else 'false' }}"
+                    >
+                        <option value="">Automatisch koppelen indien mogelijk</option>
+                        <option
+                            value="none"
+                            {% if form_data.get('mix_batch_id') == 'none' %}selected{% endif %}
+                        >Geen Mix-batch (bijvoorbeeld ingekocht product)</option>
+                    </select>
+                    <small class="form-help">
+                        Een passende Mix-batch wordt automatisch gekoppeld op basis van het batchnummer.
+                        Kies hier handmatig een Mix-batch als dat nodig is.
+                    </small>
+                    <div id="mix-batch-error" role="alert" hidden>
+                        Masterbatches konden niet worden geladen.
+                        <button type="button" id="mix-batch-retry">Opnieuw proberen</button>
+                    </div>
+                    <div id="mix-batch-unavailable" role="alert" hidden>
+                        De eerder gekozen masterbatch is niet meer beschikbaar. Kies opnieuw.
+                    </div>
+                </div>
 
                 <label class="checkbox-label">
                     After storage vereist
@@ -275,17 +285,40 @@ document.addEventListener("DOMContentLoaded", function () {
         document.getElementById("create_product_id");
     const mixBatchSelect =
         document.getElementById("mix_batch_id");
-    if (createProductSelect && mixBatchSelect) {
-        createProductSelect.addEventListener("change", function () {
-            const productId = this.value;
-            mixBatchSelect.innerHTML =
-                '<option value="">Automatisch koppelen indien mogelijk</option>'
-                + '<option value="none">Geen masterbatch (bijvoorbeeld ingekocht product)</option>';
+    const mixBatchControls = document.getElementById("mix-batch-controls");
+    const mixBatchError = document.getElementById("mix-batch-error");
+    const mixBatchUnavailable = document.getElementById("mix-batch-unavailable");
+    const mixBatchRetry = document.getElementById("mix-batch-retry");
+    if (createProductSelect && mixBatchSelect && mixBatchControls) {
+        let requestNumber = 0;
 
-            if (!productId) {
-                return;
-            }
+        function validateMixBatchSelection() {
+            const selected = mixBatchSelect.selectedOptions[0];
+            const unavailable = selected && selected.dataset.unavailable === "true";
+            const pending = selected && selected.dataset.pending === "true";
+            mixBatchUnavailable.hidden = !unavailable;
+            mixBatchSelect.setCustomValidity(
+                unavailable ? "Kies een beschikbare masterbatch of een andere optie."
+                    : pending ? "Wacht tot de masterbatches zijn geladen of kies een andere optie."
+                        : ""
+            );
+        }
 
+        function addUnresolvedSelection(value, unavailable) {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = unavailable
+                ? "Eerder gekozen masterbatch niet meer beschikbaar"
+                : "Eerder gekozen masterbatch wordt geladen...";
+            option.dataset[unavailable ? "unavailable" : "pending"] = "true";
+            mixBatchSelect.appendChild(option);
+            mixBatchSelect.value = value;
+            validateMixBatchSelection();
+        }
+
+        function loadMixBatches(productId) {
+            const currentRequest = ++requestNumber;
+            mixBatchError.hidden = true;
             fetch(
                 mixBatchSelect.dataset.mixBatchesUrl
                 + "?product_id="
@@ -298,6 +331,24 @@ document.addEventListener("DOMContentLoaded", function () {
                     return response.json();
                 })
                 .then(function (mixBatches) {
+                    if (currentRequest !== requestNumber) {
+                        return;
+                    }
+                    if (
+                        !Array.isArray(mixBatches)
+                        || mixBatches.some(function (mixBatch) {
+                            return !mixBatch || mixBatch.mix_batch_id == null
+                                || typeof mixBatch.batch_nr !== "string"
+                                || (mixBatch.mix_date != null
+                                    && typeof mixBatch.mix_date !== "string");
+                        })
+                    ) {
+                        throw new Error("Ongeldige masterbatchgegevens.");
+                    }
+                    const selectedValue = mixBatchSelect.value;
+                    Array.from(mixBatchSelect.options).slice(2).forEach(function (option) {
+                        option.remove();
+                    });
                     mixBatches.forEach(function (mixBatch) {
                         const option = document.createElement("option");
                         option.value = mixBatch.mix_batch_id;
@@ -305,24 +356,66 @@ document.addEventListener("DOMContentLoaded", function () {
                             mixBatch.batch_nr + " - " + mixBatch.mix_date;
                         mixBatchSelect.appendChild(option);
                     });
-
-                    const selectedMixBatch =
-                        mixBatchSelect.dataset.selectedMixBatch;
-                    if (selectedMixBatch) {
-                        mixBatchSelect.value = selectedMixBatch;
+                    if (
+                        selectedValue !== ""
+                        && selectedValue !== "none"
+                        && !mixBatches.some(function (mixBatch) {
+                            return String(mixBatch.mix_batch_id) === selectedValue;
+                        })
+                    ) {
+                        addUnresolvedSelection(selectedValue, true);
+                    } else {
+                        mixBatchSelect.value = selectedValue;
                     }
+                    validateMixBatchSelection();
                 })
                 .catch(function () {
-                    const option = document.createElement("option");
-                    option.disabled = true;
-                    option.textContent =
-                        "Masterbatches konden niet worden geladen.";
-                    mixBatchSelect.appendChild(option);
+                    if (currentRequest === requestNumber) {
+                        mixBatchError.hidden = false;
+                    }
                 });
+        }
+
+        function selectProduct(restoreSelection) {
+            const productId = createProductSelect.value;
+            requestNumber++;
+            mixBatchControls.hidden = !productId;
+            mixBatchError.hidden = true;
+            mixBatchSelect.innerHTML =
+                '<option value="">Automatisch koppelen indien mogelijk</option>'
+                + '<option value="none">Geen masterbatch (bijvoorbeeld ingekocht product)</option>';
+
+            if (!productId) {
+                validateMixBatchSelection();
+                return;
+            }
+
+            const selectedName = createProductSelect.selectedOptions[0].textContent.trim();
+            const defaultValue = selectedName.toUpperCase().startsWith("MS") ? "" : "none";
+            const selectedValue = restoreSelection
+                ? mixBatchSelect.dataset.selectedMixBatch
+                : defaultValue;
+            if (selectedValue !== "" && selectedValue !== "none") {
+                addUnresolvedSelection(selectedValue, false);
+            } else {
+                mixBatchSelect.value = selectedValue;
+                validateMixBatchSelection();
+            }
+            loadMixBatches(productId);
+        }
+
+        createProductSelect.addEventListener("change", function () {
+            selectProduct(false);
+        });
+        mixBatchSelect.addEventListener("change", function () {
+            validateMixBatchSelection();
+        });
+        mixBatchRetry.addEventListener("click", function () {
+            loadMixBatches(createProductSelect.value);
         });
 
         if (createProductSelect.value) {
-            createProductSelect.dispatchEvent(new Event("change"));
+            selectProduct(mixBatchSelect.dataset.restoreSelection === "true");
         }
     }
 });

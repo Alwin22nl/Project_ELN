@@ -6,7 +6,7 @@ from tests.auth_test_helpers import mock_active_user_access
 
 
 class ReleaseNotesTests(unittest.TestCase):
-    def test_sidebar_version_opens_0_11_0_release_notes(self):
+    def test_sidebar_version_opens_current_and_previous_release_notes(self):
         import app as app_module
 
         with mock_active_user_access(), patch(
@@ -29,13 +29,18 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
-        self.assertIn(b"v0.11.0", response.data)
+        self.assertIn(b"v0.11.2", response.data)
+        self.assertIn(b"<h3>v0.11.1</h3>", response.data)
+        self.assertIn(b"<h3>v0.11.0</h3>", response.data)
         self.assertNotIn(b"v0.10.", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
-            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.0',
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.2',
             response.data
         )
+        self.assertIn(b"Curability thickness results are displayed with three", response.data)
+        self.assertIn(b"Test-batch registration defaults to automatic mix-batch", response.data)
+        self.assertIn(b"Curability temperature and humidity results containing", response.data)
         self.assertIn(b"dedicated Karl-Fischer page", response.data)
         self.assertIn(b"The afterstorage schedule has moved from the dashboard", response.data)
         self.assertIn(b"The dashboard curability task card now shows only batches", response.data)

@@ -18,10 +18,10 @@ class CurabilityTest:
     remark: str
 
     day_1: float
-    temp_day1: float
-    rh_day1: float
+    temp_day1: str
+    rh_day1: str
 
     day_7: float
-    temp_day7: float
-    rh_day7: float
+    temp_day7: str
+    rh_day7: str
 
