@@ -13,6 +13,7 @@
             <select id="request_type" name="request_type">
                 <option value="test">Testresultaat</option>
                 <option value="mix_batch">Mix-batch</option>
+                <option value="sample_product">Product van testbatch</option>
             </select>
         </div>
 
@@ -104,6 +105,44 @@
 
         </fieldset>
 
+        <fieldset id="sample-product-fields" hidden disabled>
+            <div class="form-group">
+                <label for="sample_current_product_id">Huidig product</label>
+                <select id="sample_current_product_id" name="sample_current_product_id" required>
+                    <option value="">Selecteer product...</option>
+                    {% for product in products %}
+                    <option value="{{ product.product_id }}">{{ product.product_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sample_product_id">Testbatch</label>
+                <select id="sample_product_id" name="sample_product_id" required disabled>
+                    <option value="">Selecteer eerst een product...</option>
+                </select>
+            </div>
+            <p id="sample-current-mix"></p>
+            <div class="form-group">
+                <label for="sample_new_product_id">Nieuw product</label>
+                <select id="sample_new_product_id" name="sample_new_product_id" required>
+                    <option value="">Selecteer product...</option>
+                    {% for product in products %}
+                    <option value="{{ product.product_id }}">{{ product.product_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="sample_new_mix_id">Nieuwe mix-batch</label>
+                <select id="sample_new_mix_id" name="sample_new_mix_id" required disabled>
+                    <option value="">Selecteer eerst een nieuw product...</option>
+                </select>
+            </div>
+            <p>Na goedkeuring worden de batchvolgordes van beide producten opnieuw bepaald.
+                Hierdoor kan de testfrequentie voor andere batches veranderen. Bestaande meetresultaten
+                blijven behouden en worden opnieuw aan de limieten van het nieuwe product getoetst.</p>
+            <p id="sample-product-error" role="alert"></p>
+        </fieldset>
+
         <fieldset id="mix-request-fields" hidden disabled>
             <div class="form-group">
                 <label for="mix_product_id">Product</label>
@@ -179,14 +218,24 @@
     const mixNew = document.getElementById("mix_new_value");
     const mixNewProduct = document.getElementById("mix_new_product");
     const mixError = document.getElementById("mix-request-error");
+    const sampleFields = document.getElementById("sample-product-fields");
+    const sampleCurrentProduct = document.getElementById("sample_current_product_id");
+    const sampleBatch = document.getElementById("sample_product_id");
+    const sampleNewProduct = document.getElementById("sample_new_product_id");
+    const sampleNewMix = document.getElementById("sample_new_mix_id");
+    const sampleCurrentMix = document.getElementById("sample-current-mix");
+    const sampleError = document.getElementById("sample-product-error");
     const submittedForm = {{ form_data|tojson }};
 
     requestType.addEventListener("change", function () {
         const isMix = this.value === "mix_batch";
-        testFields.hidden = isMix;
-        testFields.disabled = isMix;
+        const isSample = this.value === "sample_product";
+        testFields.hidden = isMix || isSample;
+        testFields.disabled = isMix || isSample;
         mixFields.hidden = !isMix;
         mixFields.disabled = !isMix;
+        sampleFields.hidden = !isSample;
+        sampleFields.disabled = !isSample;
     });
 
     async function loadMixOptions(url) {
@@ -194,6 +243,67 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Gegevens ophalen is mislukt.");
         return data;
+    }
+
+    async function updateSampleBatches() {
+        sampleError.textContent = "";
+        sampleCurrentMix.textContent = "";
+        sampleBatch.replaceChildren(new Option("Selecteer testbatch...", ""));
+        sampleBatch.disabled = true;
+        const id = sampleCurrentProduct.value;
+        if (!id) return;
+        try {
+            const batches = await loadMixOptions(`/change_request/batches?product_id=${encodeURIComponent(id)}`);
+            if (sampleCurrentProduct.value !== id) return;
+            batches.forEach(batch => sampleBatch.add(new Option(batch.batch_nr, batch.sample_id)));
+            sampleBatch.disabled = false;
+        } catch (error) {
+            if (sampleCurrentProduct.value === id) sampleError.textContent = error.message;
+        }
+    }
+    async function updateSampleCurrentMix() {
+        sampleCurrentMix.textContent = "";
+        const id = sampleBatch.value;
+        if (!id) return;
+        try {
+            const sample = await loadMixOptions(`/change_request/sample-product?sample_id=${encodeURIComponent(id)}`);
+            if (sampleBatch.value !== id) return;
+            sampleCurrentMix.textContent = `Huidige mix-batch: ${sample.mix_batch_nr || "Geen mix-batch"}`;
+        } catch (error) {
+            if (sampleBatch.value === id) sampleError.textContent = error.message;
+        }
+    }
+    async function updateSampleNewMix() {
+        sampleError.textContent = "";
+        sampleNewMix.replaceChildren(new Option("Kies een mix-batch of geen mix-batch...", ""));
+        sampleNewMix.disabled = true;
+        const id = sampleNewProduct.value;
+        if (!id) return;
+        try {
+            const batches = await loadMixOptions(`/change_request/mix-batches?product_id=${encodeURIComponent(id)}`);
+            if (sampleNewProduct.value !== id) return;
+            sampleNewMix.add(new Option("Geen mix-batch", "none"));
+            batches.forEach(batch => sampleNewMix.add(new Option(batch.batch_nr, batch.mix_batch_id)));
+            sampleNewMix.disabled = false;
+        } catch (error) {
+            if (sampleNewProduct.value === id) sampleError.textContent = error.message;
+        }
+    }
+    sampleCurrentProduct.addEventListener("change", updateSampleBatches);
+    sampleBatch.addEventListener("change", updateSampleCurrentMix);
+    sampleNewProduct.addEventListener("change", updateSampleNewMix);
+    if (submittedForm.request_type === "sample_product") {
+        (async function restoreSampleProductForm() {
+            requestType.value = "sample_product";
+            requestType.dispatchEvent(new Event("change"));
+            sampleCurrentProduct.value = submittedForm.sample_current_product_id || "";
+            await updateSampleBatches();
+            sampleBatch.value = submittedForm.sample_product_id || "";
+            await updateSampleCurrentMix();
+            sampleNewProduct.value = submittedForm.sample_new_product_id || "";
+            await updateSampleNewMix();
+            sampleNewMix.value = submittedForm.sample_new_mix_id || "";
+        })();
     }
 
     async function updateMixBatches() {

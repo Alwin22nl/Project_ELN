@@ -4,9 +4,154 @@ from psycopg2 import sql
 from psycopg2.errors import UniqueViolation
 from psycopg2.extras import Json
 from services.mix_batch_changes import MIX_CHANGE_FIELDS, prepare_mix_change
+from services.sample_product_limit_review import review_sample_limits
 
 
 class ChangeRequestRepository:
+    def get_sample_product(self, sample_id):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute(
+                """SELECT s.sample_id, s.batch_nr, s.prod_date, s.product_id, s.mix_batch_id,
+                          p.product_name, m.batch_nr AS mix_batch_nr
+                   FROM samples s JOIN products p ON p.product_id = s.product_id
+                   LEFT JOIN mix_batches m ON m.mix_batch_id = s.mix_batch_id
+                   WHERE s.sample_id = %s""",
+                (sample_id,),
+            )
+            return cursor.fetchone()
+        finally:
+            cursor.close()
+            connection.close()
+
+    def create_sample_product_request(self, requested_by, sample_id, reason, context):
+        connection = get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                """INSERT INTO change_requests
+                   (requested_by, sample_id, table_name, record_id, field_name,
+                    old_value, new_value, reason, sample_product_context)
+                   VALUES (%s, %s, 'samples', %s, 'product_id', %s, %s, %s, %s)
+                   RETURNING change_request_id""",
+                (requested_by, sample_id, sample_id, context["old_product_name"],
+                 context["new_product_name"], reason, Json(context)),
+            )
+            request_id = cursor.fetchone()[0]
+            connection.commit()
+            return request_id
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
+    def approve_sample_product_request(self, change_request_id, reviewer_id, review_comment):
+        connection = get_connection()
+        cursor = get_dict_cursor(connection)
+        try:
+            cursor.execute("SELECT * FROM change_requests WHERE change_request_id = %s FOR UPDATE",
+                           (change_request_id,))
+            change = cursor.fetchone()
+            if not change or change["status"] != "pending":
+                raise ValueError("Deze wijzigingsaanvraag bestaat niet of is al behandeld.")
+            if change["requested_by"] == reviewer_id:
+                raise ValueError("Je kunt je eigen wijzigingsaanvraag niet goedkeuren.")
+            context = change["sample_product_context"]
+            if (change["table_name"] != "samples" or change["field_name"] != "product_id"
+                    or change["record_id"] != change["sample_id"] or not isinstance(context, dict)):
+                raise ValueError("Ongeldige productwijzigingsaanvraag.")
+            old_product = context.get("old_product_id")
+            new_product = context.get("new_product_id")
+            old_mix = context.get("old_mix_batch_id")
+            new_mix = context.get("new_mix_batch_id")
+            if (type(old_product) is not int or old_product <= 0
+                    or type(new_product) is not int or new_product <= 0 or old_product == new_product
+                    or (old_mix is not None and (type(old_mix) is not int or old_mix <= 0))
+                    or (new_mix is not None and (type(new_mix) is not int or new_mix <= 0))):
+                raise ValueError("De opgeslagen productwijziging is ongeldig.")
+
+            for product_id in sorted((old_product, new_product)):
+                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (192780, product_id))
+            sample_id = change["sample_id"]
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (192781, sample_id))
+            cursor.execute(
+                """SELECT sample_id, batch_nr, product_id, mix_batch_id, prod_date
+                   FROM samples WHERE sample_id = %s FOR UPDATE""", (sample_id,)
+            )
+            sample = cursor.fetchone()
+            if (not sample or sample["product_id"] != old_product
+                    or sample["mix_batch_id"] != old_mix
+                    or sample["prod_date"].isoformat() != context.get("prod_date")):
+                raise ValueError("De batch is inmiddels gewijzigd. Dien een nieuwe aanvraag in.")
+            cursor.execute("SELECT product_id FROM products WHERE product_id = %s", (new_product,))
+            if cursor.fetchone() is None:
+                raise ValueError("Het gekozen product bestaat niet meer.")
+            if new_mix is not None:
+                cursor.execute("SELECT product_id FROM mix_batches WHERE mix_batch_id = %s FOR UPDATE", (new_mix,))
+                mix = cursor.fetchone()
+                if not mix or mix["product_id"] != new_product:
+                    raise ValueError("De gekozen mix-batch hoort niet meer bij het nieuwe product.")
+
+            cursor.execute(
+                """SELECT sample_id, product_id, batch_sequence, prod_date, mix_batch_id
+                   FROM samples WHERE product_id IN (%s, %s)
+                   ORDER BY product_id, prod_date, sample_id FOR UPDATE""",
+                (old_product, new_product),
+            )
+            original = {row["sample_id"]: dict(row) for row in cursor.fetchall()}
+            cursor.execute("UPDATE samples SET product_id = %s, mix_batch_id = %s WHERE sample_id = %s",
+                           (new_product, new_mix, sample_id))
+            cursor.execute(
+                """SELECT sample_id, product_id, batch_sequence, prod_date, mix_batch_id
+                   FROM samples WHERE product_id IN (%s, %s)
+                   ORDER BY product_id, prod_date, sample_id""",
+                (old_product, new_product),
+            )
+            rows = cursor.fetchall()
+            counters = {}
+            for row in rows:
+                product_id = row["product_id"]
+                counters[product_id] = counters.get(product_id, 0) + 1
+                new_sequence = counters[product_id]
+                before = original[row["sample_id"]]
+                old_values = {}
+                new_values = {}
+                if before["batch_sequence"] != new_sequence:
+                    cursor.execute("UPDATE samples SET batch_sequence = %s WHERE sample_id = %s",
+                                   (new_sequence, row["sample_id"]))
+                    old_values["batch_sequence"] = before["batch_sequence"]
+                    new_values["batch_sequence"] = new_sequence
+                if row["sample_id"] == sample_id:
+                    old_values.update(product_id=old_product, mix_batch_id=old_mix)
+                    new_values.update(product_id=new_product, mix_batch_id=new_mix)
+                if old_values:
+                    cursor.execute(
+                        """INSERT INTO audit_log
+                           (table_name, record_id, changed_by, changed_at, old_values, new_values, reason)
+                           VALUES ('samples', %s, %s, CURRENT_TIMESTAMP, %s, %s, %s)""",
+                        (row["sample_id"], reviewer_id, Json(old_values), Json(new_values), change["reason"]),
+                    )
+
+            context["limit_evaluations"] = review_sample_limits(
+                cursor, sample_id, new_product, sample["batch_nr"], change_request_id
+            )
+            cursor.execute(
+                """UPDATE change_requests SET status = 'approved', reviewed_by = %s,
+                   reviewed_at = CURRENT_TIMESTAMP, review_comment = %s, sample_product_context = %s
+                   WHERE change_request_id = %s""",
+                (reviewer_id, review_comment, Json(context), change_request_id),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
     def get_mix_batches(self, product_id):
         connection = get_connection()
         cursor = get_dict_cursor(connection)
@@ -465,6 +610,7 @@ class ChangeRequestRepository:
                     COALESCE(m.batch_nr, s.batch_nr) AS batch_nr,
                     cr.mix_batch_id,
                     cr.mix_context,
+                    cr.sample_product_context,
                     cr.record_id,
                     cr.field_name,
                     cr.old_value,
@@ -504,6 +650,7 @@ class ChangeRequestRepository:
                     COALESCE(m.batch_nr, s.batch_nr) AS batch_nr,
                     cr.mix_batch_id,
                     cr.mix_context,
+                    cr.sample_product_context,
                     cr.requested_by,
                     u.name AS requested_by_name,
                     cr.table_name,
@@ -595,6 +742,7 @@ class ChangeRequestRepository:
                 SELECT
                     change_request_id,
                     requested_by,
+                    sample_id,
                     table_name,
                     record_id,
                     field_name,
@@ -634,6 +782,7 @@ class ChangeRequestRepository:
                 SELECT
                     change_request_id,
                     requested_by,
+                    sample_id,
                     table_name,
                     record_id,
                     field_name,
@@ -674,6 +823,9 @@ class ChangeRequestRepository:
                 raise ValueError(
                     "Ongeldig veld voor deze wijziging."
                 )
+
+            if change["sample_id"] is not None and table_name != "samples":
+                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (192781, change["sample_id"]))
 
             query = sql.SQL(
                 """
@@ -1003,6 +1155,23 @@ class ChangeRequestRepository:
                     change["reason"]
                 )
             )
+
+            if change["sample_id"] is not None and table_name != "samples":
+                cursor.execute(
+                    """SELECT s.product_id, s.batch_nr
+                       FROM samples s WHERE s.sample_id = %s AND EXISTS (
+                           SELECT 1 FROM change_requests cr
+                           WHERE cr.sample_id = s.sample_id AND cr.status = 'approved'
+                             AND cr.sample_product_context IS NOT NULL
+                       )""",
+                    (change["sample_id"],),
+                )
+                corrected_sample = cursor.fetchone()
+                if corrected_sample:
+                    review_sample_limits(
+                        cursor, change["sample_id"], corrected_sample["product_id"],
+                        corrected_sample["batch_nr"], change_request_id, event="resultaatcorrectie",
+                    )
 
             cursor.execute(
                 """

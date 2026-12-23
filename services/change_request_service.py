@@ -13,6 +13,8 @@ class ChangeRequestService:
         request_type = form.get("request_type", "test")
         if request_type == "mix_batch":
             return self.create_mix_request(form, requested_by)
+        if request_type == "sample_product":
+            return self.create_sample_product_request(form, requested_by)
         if request_type != "test":
             raise ValueError("Onbekend type wijzigingsaanvraag.")
 
@@ -153,6 +155,58 @@ class ChangeRequestService:
                 message=f'Mix-batch {row["batch_nr"]} - {MIX_CHANGE_FIELDS[field]}',
                 reference_type="change_request", reference_id=request_id,
                 link="/change_request/approvals"
+            )
+        return request_id
+
+    def create_sample_product_request(self, form, requested_by):
+        try:
+            current_product = int(form.get("sample_current_product_id", ""))
+            sample_id = int(form.get("sample_product_id", ""))
+            new_product = int(form.get("sample_new_product_id", ""))
+        except (ValueError, TypeError):
+            raise ValueError("Selecteer een geldige batch en een geldig product.") from None
+        if min(current_product, sample_id, new_product) <= 0:
+            raise ValueError("Selecteer een geldige batch en een geldig product.")
+        sample = self.repository.get_sample_product(sample_id)
+        if not sample or sample["product_id"] != current_product:
+            raise ValueError("De geselecteerde batch hoort niet meer bij dit product.")
+        if new_product == current_product:
+            raise ValueError("Selecteer een ander product.")
+        new_name = self.repository.get_product_name(new_product)
+        if new_name is None:
+            raise ValueError("Het gekozen product bestaat niet.")
+        mix_value = form.get("sample_new_mix_id", "")
+        new_mix = None
+        new_mix_name = "Geen mix-batch"
+        if mix_value != "none":
+            try:
+                new_mix = int(mix_value)
+            except (TypeError, ValueError):
+                raise ValueError("Selecteer een mix-batch of kies geen mix-batch.") from None
+            mix = self.repository.get_mix_batch(new_mix) if new_mix > 0 else None
+            if not mix or mix["product_id"] != new_product:
+                raise ValueError("De gekozen mix-batch hoort niet bij het nieuwe product.")
+            new_mix_name = mix["batch_nr"]
+        reason = form.get("reason", "").strip()
+        if not reason:
+            raise ValueError("Een reden voor de wijziging is verplicht!")
+        context = {
+            "old_product_id": current_product, "new_product_id": new_product,
+            "old_product_name": sample["product_name"], "new_product_name": new_name,
+            "old_mix_batch_id": sample["mix_batch_id"], "new_mix_batch_id": new_mix,
+            "old_mix_batch_name": sample["mix_batch_nr"] or "Geen mix-batch",
+            "new_mix_batch_name": new_mix_name, "prod_date": sample["prod_date"].isoformat(),
+        }
+        request_id = self.repository.create_sample_product_request(
+            requested_by, sample_id, reason, context
+        )
+        for user in self.notification_service.get_other_users(requested_by):
+            self.notification_service.create_notification(
+                user_id=user["user_id"], notification_type="change_request",
+                title="Nieuwe Wijzigingsaanvraag",
+                message=f'Batch {sample["batch_nr"]} - Product',
+                reference_type="change_request", reference_id=request_id,
+                link="/change_request/approvals",
             )
         return request_id
 
@@ -320,6 +374,11 @@ class ChangeRequestService:
                 item["field_label"] = MIX_CHANGE_FIELDS.get(item["field_name"], item["field_name"])
                 requests.append(item)
                 continue
+            if item["table_name"] == "samples" and item["field_name"] == "product_id":
+                item["test_label"] = "Testbatch"
+                item["field_label"] = "Product"
+                requests.append(item)
+                continue
 
             for test_key, config in TEST_CONFIG.items():
 
@@ -373,6 +432,11 @@ class ChangeRequestService:
             if item["table_name"] == "mix_batches":
                 item["test_label"] = "Mix-batch"
                 item["field_label"] = MIX_CHANGE_FIELDS.get(item["field_name"], item["field_name"])
+                requests.append(item)
+                continue
+            if item["table_name"] == "samples" and item["field_name"] == "product_id":
+                item["test_label"] = "Testbatch"
+                item["field_label"] = "Product"
                 requests.append(item)
                 continue
 
@@ -459,6 +523,11 @@ class ChangeRequestService:
 
         if change["table_name"] == "mix_batches":
             self.repository.approve_mix_request(change_request_id, reviewer_id, review_comment)
+            if self.notification_service:
+                self.notification_service.close_change_request_notifications(change_request_id)
+            return
+        if change["table_name"] == "samples" and change["field_name"] == "product_id":
+            self.repository.approve_sample_product_request(change_request_id, reviewer_id, review_comment)
             if self.notification_service:
                 self.notification_service.close_change_request_notifications(change_request_id)
             return

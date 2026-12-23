@@ -79,6 +79,14 @@
                                     {% endfor %}
                                 </div>
                                 {% endif %}
+                                {% if change.sample_product_context %}
+                                <div>Mix-batch: {{ change.sample_product_context.old_mix_batch_name }} → {{ change.sample_product_context.new_mix_batch_name }}</div>
+                                {% for evaluation in change.sample_product_context.get('limit_evaluations', []) %}
+                                    {% if evaluation.status in ['no_limit', 'not_evaluated'] %}
+                                    <div>{{ evaluation.test }} · {{ evaluation.field }} · {{ evaluation.stage }}: niet beoordeeld (geen limiet)</div>
+                                    {% endif %}
+                                {% endfor %}
+                                {% endif %}
                             </td>
 
                             <!-- REASON -->

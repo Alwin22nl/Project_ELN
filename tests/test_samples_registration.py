@@ -63,7 +63,7 @@ class SampleRegistrationTests(unittest.TestCase):
         error = service.register_sample(form)
 
         self.assertIsNone(error)
-        repository.get_next_sequence.assert_called_once_with(12)
+        repository.get_next_sequence.assert_not_called()
         repository.add_sample.assert_called_once()
         self.assertIsNone(repository.add_sample.call_args.args[0].mix_batch_id)
 
@@ -251,6 +251,7 @@ class SampleRegistrationTests(unittest.TestCase):
             "batch_nr": "B" * 25,
             "prod_date": "2026-12-01",
             "product_id": "12",
+            "mix_batch_id": "none",
             "remark": ""
         }
 

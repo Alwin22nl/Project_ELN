@@ -79,6 +79,17 @@ def get_mix_batches():
     except ValueError as error:
         return jsonify(error=str(error)), 400
 
+@change_request_bp.route("/change_request/sample-product")
+@permission_required("change_requests.create")
+def get_sample_product():
+    sample_id = request.args.get("sample_id", type=int)
+    if not sample_id or sample_id <= 0:
+        return jsonify(error="Selecteer een geldige batch."), 400
+    sample = change_request_repository.get_sample_product(sample_id)
+    if sample is None:
+        return jsonify(error="De geselecteerde batch bestaat niet."), 404
+    return jsonify(sample)
+
 @change_request_bp.route("/change_request/mix-fields")
 @permission_required("change_requests.create")
 def get_mix_fields():

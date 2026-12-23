@@ -138,10 +138,8 @@ class SamplesService:
             mix_batch_id=mix_batch_id,
         )
 
-        next_sequence = self.repository.get_next_sequence(sample.product_id)
-
         try:
-            self.repository.add_sample(sample, next_sequence)
+            self.repository.add_sample(sample)
         except ValueError as exc:
             return str(exc)
 

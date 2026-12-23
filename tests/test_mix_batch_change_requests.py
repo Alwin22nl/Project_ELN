@@ -177,8 +177,8 @@ class MixChangeApprovalTests(unittest.TestCase):
         sample = Samples("LOT A", date(2026, 12, 1), 12, False, "", 41)
         with patch("repositories.samples_repository.get_connection", return_value=connection):
             with self.assertRaisesRegex(ValueError, "hoort niet meer"):
-                SampleRepository().add_sample(sample, 1)
-        self.assertIn("FOR UPDATE", cursor.execute.call_args_list[0].args[0])
+                SampleRepository().add_sample(sample)
+        self.assertIn("FOR UPDATE", cursor.execute.call_args_list[1].args[0])
         connection.rollback.assert_called_once()
         connection.commit.assert_not_called()
 
@@ -269,7 +269,10 @@ class MixChangePageTests(unittest.TestCase):
         if not browser:
             self.skipTest("Chrome, Chromium or Edge is required")
         repository = Mock()
-        repository.get_products.return_value = [{"product_id": 12, "product_name": "A"}]
+        repository.get_products.return_value = [
+            {"product_id": 12, "product_name": "A"},
+            {"product_id": 13, "product_name": "B"},
+        ]
         with mock_active_user_access(), patch(
             "helper.permissions_service.get_permissions_for_role", return_value=PERMISSION_KEYS
         ), patch("routes.change_request.service", ChangeRequestService(repository, Mock())):
@@ -287,6 +290,8 @@ class MixChangePageTests(unittest.TestCase):
         <script>
         window.fetch = async url => ({ok: true, json: async () => url.includes("mix-batches")
             ? [{mix_batch_id: 41, batch_nr: "LOT"}]
+            : url.includes("sample-product") ? {mix_batch_nr: "OLD"}
+            : url.includes("/batches?") ? [{sample_id: 23, batch_nr: "SAMPLE"}]
             : [{field: "initial_weight_kg", label: "Begingewicht", value: "100 kg"}]});
         </script><script>SCRIPT</script>
         <script>
@@ -318,6 +323,24 @@ class MixChangePageTests(unittest.TestCase):
                 check(!data.has("sample_id") && !data.has("test_target"), "hidden test fields submitted");
                 type.value = "test"; change(type);
                 check(!test.disabled && mix.disabled && mix.hidden, "switch back failed");
+                type.value = "sample_product"; change(type);
+                const sample = document.getElementById("sample-product-fields");
+                check(!sample.disabled && !sample.hidden && test.disabled && mix.disabled, "sample switch failed");
+                const current = document.getElementById("sample_current_product_id");
+                current.value = "12"; change(current);
+                await new Promise(resolve => setTimeout(resolve, 20));
+                const sampleBatch = document.getElementById("sample_product_id");
+                sampleBatch.value = "23"; change(sampleBatch);
+                const newProduct = document.getElementById("sample_new_product_id");
+                newProduct.value = "13"; change(newProduct);
+                await new Promise(resolve => setTimeout(resolve, 20));
+                document.getElementById("sample_new_mix_id").value = "none";
+                check(form.checkValidity(), "valid product correction rejected");
+                const sampleData = new FormData(form);
+                check(sampleData.get("sample_product_id") === "23" &&
+                    sampleData.get("sample_new_product_id") === "13" &&
+                    sampleData.get("sample_new_mix_id") === "none", "sample correction fields missing");
+                check(!sampleData.has("mix_batch_id") && !sampleData.has("sample_id"), "hidden fields submitted");
                 document.body.dataset.testResult = "passed";
             } catch (error) {
                 document.body.dataset.testResult = "failed: " + error.message;
@@ -380,6 +403,7 @@ class MixChangePostgresTests(unittest.TestCase):
                 / "020_mix_batch_change_requests.sql"
             ).read_text(encoding="utf-8")
             cursor.execute(migration)
+            cursor.execute("ALTER TABLE change_requests ADD COLUMN sample_product_context jsonb")
             cursor.execute("INSERT INTO users VALUES (1, 'Existing'), (3, 'Requester'), (5, 'Reviewer')")
             cursor.execute("INSERT INTO products VALUES (12, 'A'), (13, 'B')")
             cursor.execute("""INSERT INTO mix_batches VALUES
@@ -435,7 +459,7 @@ class MixChangePostgresTests(unittest.TestCase):
         product_request = self.service.create_request(
             {**self.form, "mix_field_name": "product_id", "mix_new_value": "13"}, 3
         )
-        SampleRepository().add_sample(Samples("LOT A", date(2026, 12, 1), 12, False, "", 41), 1)
+        SampleRepository().add_sample(Samples("LOT A", date(2026, 12, 1), 12, False, "", 41))
         with self.assertRaisesRegex(ValueError, "testbatches"):
             self.service.approve_request(product_request, 5)
         weight_request = self.service.create_request(self.form, 3)
@@ -564,7 +588,8 @@ class MixChangeConcurrencyTests(unittest.TestCase):
                 change_request_id serial primary key, requested_by integer, sample_id integer,
                 table_name text, record_id integer, field_name text, old_value text, new_value text,
                 reason text, status text default 'pending', requested_at timestamp default current_timestamp,
-                reviewed_by integer, reviewed_at timestamp, review_comment text, mix_batch_id integer, mix_context jsonb
+                reviewed_by integer, reviewed_at timestamp, review_comment text, mix_batch_id integer,
+                mix_context jsonb, sample_product_context jsonb
             )""")
             cursor.execute("""CREATE TABLE audit_log (
                 table_name text, record_id integer, changed_by integer, changed_at timestamp,

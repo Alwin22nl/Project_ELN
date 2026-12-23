@@ -309,11 +309,12 @@ class SampleRepository:
             cursor.close()
             connection.close()
 
-    def add_sample(self, sample: Samples, batch_sequence):
+    def add_sample(self, sample: Samples):
         connection = get_connection()
         cursor = connection.cursor()
 
         try:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (192780, sample.product_id))
             if sample.mix_batch_id is not None:
                 cursor.execute(
                     "SELECT product_id FROM mix_batches WHERE mix_batch_id = %s FOR UPDATE",
@@ -322,6 +323,11 @@ class SampleRepository:
                 mix_batch = cursor.fetchone()
                 if mix_batch is None or mix_batch[0] != sample.product_id:
                     raise ValueError("De gekozen masterbatch hoort niet meer bij dit product.")
+            cursor.execute(
+                "SELECT COALESCE(MAX(batch_sequence), 0) + 1 FROM samples WHERE product_id = %s",
+                (sample.product_id,)
+            )
+            batch_sequence = cursor.fetchone()[0]
             cursor.execute(
                 """
                 INSERT INTO samples
