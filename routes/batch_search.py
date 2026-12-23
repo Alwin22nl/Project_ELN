@@ -26,9 +26,12 @@ def batch_search():
     batches = []
     results = []
     remarks = []
+    workspace = None
+    searched_batch = ""
 
     if request.method == "POST":
         batch_nr = request.form["batch_nr"].strip()
+        searched_batch = batch_nr
         try:
             (
                 batch,
@@ -36,6 +39,8 @@ def batch_search():
                 results,
                 remarks
             ) = service.search_batch(batch_nr)
+            if batch:
+                workspace = service.get_workspace(batches, results)
         except AmbiguousMixBatchError as error:
             flash(str(error), "error")
 
@@ -44,5 +49,7 @@ def batch_search():
         batch=batch,
         batches=batches,
         results=results,
-        remarks=remarks
+        remarks=remarks,
+        workspace=workspace,
+        searched_batch=searched_batch
     )

@@ -40,6 +40,7 @@ class ReleaseNotesTests(unittest.TestCase):
         )
         self.assertIn(b"Curability thickness results are displayed with three", response.data)
         self.assertIn(b"Test-batch registration defaults to automatic mix-batch", response.data)
+        self.assertIn(b"Batch search now shows test progress by batch and frequency", response.data)
         self.assertIn(b"Curability temperature and humidity results containing", response.data)
         self.assertIn(b"dedicated Karl-Fischer page", response.data)
         self.assertIn(b"The afterstorage schedule has moved from the dashboard", response.data)

@@ -1,126 +1,142 @@
 {% extends "base.html" %}
 
-{% block title %}
-Zettex ELN
-{% endblock %}
+{% block title %}Batch zoeken - Zettex ELN{% endblock %}
+
+{% macro test_cards(cards, afterstorage=false) %}
+<div class="batch-search-grid">
+    {% for card in cards %}
+    <article class="batch-search-card">
+        <h3>{{ card.name }}</h3>
+        <ul class="batch-search-status-list">
+            {% for item in card.statuses %}
+            <li><span>{{ item.batch_nr }}{% if afterstorage and item.afterstorage_id %} · opslag {{ item.afterstorage_id }}{% endif %}</span><span class="batch-search-status">{{ item.status }}</span></li>
+            {% endfor %}
+        </ul>
+        {% for item in card.statuses %}{% if item.details %}
+        <div class="batch-search-partial">
+            <h4>{{ item.batch_nr }} · gedeeltelijke meting</h4>
+            {% for detail in item.details %}
+            {% if detail.specimen_no %}<strong>Proefstuk {{ detail.specimen_no }}</strong>{% endif %}
+            {% for name, value in detail["values"] %}
+            <div class="batch-search-value"><span>{{ name }}</span><strong>{% if card.test_id == 2 and name in ["24h", "7d"] %}{{ value|curability_thickness }}{% else %}{{ value }}{% endif %}</strong></div>
+            {% endfor %}
+            {% endfor %}
+        </div>
+        {% endif %}{% endfor %}
+        {% for test in card.results %}
+            {% if " - " in test.test_name %}<h4>{{ test.test_name }}</h4>{% endif %}
+            {% for name, value in test["values"].items() %}
+            <div class="batch-search-value">
+                <strong>{{ name }}:</strong>
+                {% if value is none %}-{% elif card.test_id == 2 and name in ["24h", "7d"] %}{{ value|curability_thickness }}{% else %}{{ value }}{% endif %}
+            </div>
+            {% endfor %}
+        {% endfor %}
+        {% if not card.results and not card.statuses|selectattr("details")|list %}<p class="batch-search-muted">Nog geen meetresultaat beschikbaar.</p>{% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% endmacro %}
 
 {% block content %}
+<div class="batch-search-page">
+    <header class="batch-search-heading">
+        <span class="batch-search-kicker">Batch workspace</span>
+        <h1>Batch zoeken</h1>
+        <p>Bekijk batchgegevens, meetresultaten en gekoppelde mix-batches op één plek.</p>
+    </header>
 
-<h1>Batch Zoeken</h1>
-
-<form method="POST">
-
-    <input
-        type="text"
-        name="batch_nr"
-        placeholder="Enter batch number"
-        required
-    >
-
-    <button type="submit">
-        Zoeken
-    </button>
-
-</form>
-
-{% if batch %}
-
-<hr>
-<h2>
-    Batch: {{ batch.batch_nr }}
-</h2>
-<p>
-    <strong>Product:</strong>
-    {{ batch.product_name }}
-</p>
-
-{% if batch.mix_batch %}
-<h2>Mix-batch</h2>
-<p>
-    <strong>Begingewicht:</strong>
-    {{ batch.mix_batch.initial_weight_kg }} kg
-</p>
-<p>
-    <strong>Berekening begingewicht:</strong>
-    <span style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ batch.mix_batch.initial_weight_expression or "Niet beschikbaar" }}</span>
-</p>
-<p>
-    <strong>Vochtgehalte:</strong>
-    {{ batch.mix_batch.moisture_ppm }} ppm
-</p>
-{% if batch.mix_batch.remark %}
-<p>
-    <strong>Mix-batch opmerking:</strong>
-    <span style="white-space: pre-line;">{{ batch.mix_batch.remark }}</span>
-</p>
-{% endif %}
-{% endif %}
-
-{% if batches %}
-<p>
-    <strong>Samples meegenomen in berekening:</strong>
-    {% for item in batches %}
-        {{ item.batch_nr }}
-        {% if not loop.last %}, {% endif %}
-    {% endfor %}
-</p>
-{% endif %}
-<h2>Test Resultaten</h2>
-{% if results %}
-<table>
-    <thead>
-        <tr>
-            <th>Test</th>
-            <th>Resultaat</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for test in results %}
-        <tr>
-            <td>
-                {{ test.test_name }}
-            </td>
-            <td>
-                {% for name, value in test["values"].items() %}
-                    <strong>{{ name }}:</strong>
-                    {% if value is not none %}
-                        {% if test.test_name in ["Curability", "Curability (after storage)"] and name in ["24h", "7d"] %}
-                            {{ value|curability_thickness }}
-                        {% else %}
-                            {{ value }}
-                        {% endif %}
-                    {% else %}
-                        -
-                    {% endif %}
-                    <br>
-                {% endfor %}
-            </td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table>
-{% else %}
-
-<p>
-    Geen testresultaten gevonden.
-</p>
-
-{% endif %}
-
-{% if remarks %}
-<hr>
-<h2>Opmerkingen</h2>
-{% for remark in remarks %}
-    <div class="batch-remark">
-        <strong>
-            {{ remark.batch_nr }}
-        </strong>
-        <div style="white-space: pre-line;">
-            {{ remark.remark }}
+    <form method="POST" class="batch-search-form">
+        <label for="batchSearchInput">Batchnummer</label>
+        <div class="batch-search-form-row">
+            <input id="batchSearchInput" type="text" name="batch_nr" value="{{ searched_batch }}" placeholder="Voer batchnummer in" required>
+            <button type="submit">Zoeken →</button>
         </div>
+    </form>
+
+    {% if batch %}
+    <section class="batch-search-summary">
+        <div>
+            <span class="batch-search-kicker">{% if batch.mix_batch %}Mix-batch{% else %}Batch{% endif %}</span>
+            <h2>{{ batch.batch_nr }}</h2>
+            <p>{{ batch.product_name }}</p>
+            {% if batch.mix_batch and batch.mix_batch.mix_date %}<p>Mixdatum: {{ batch.mix_batch.mix_date }}</p>{% endif %}
+        </div>
+        <div class="batch-search-progress">
+            <div class="batch-search-progress-heading"><strong>Voortgang initiële tests</strong>
+                {% if workspace.progress is not none %}<strong>{{ workspace.progress }}% voltooid</strong>{% elif workspace.unknown_count %}<strong>Onbekend</strong>{% else %}<strong>Niet van toepassing</strong>{% endif %}
+            </div>
+            {% if workspace.progress is not none %}<progress value="{{ workspace.complete_count }}" max="{{ workspace.due_count }}" aria-label="Voortgang initiële tests"></progress>{% endif %}
+            <p>{{ workspace.complete_count }} van {{ workspace.due_count }} vereiste batch-tests voltooid{% if workspace.unknown_count %}; {{ workspace.unknown_count }} met onbekende instellingen{% endif %}.</p>
+        </div>
+        <button type="button" class="batch-search-coa" disabled title="Deze functie is nog niet beschikbaar">Automatische CoA-integratie · binnenkort</button>
+    </section>
+
+    <div class="batch-search-stats">
+        <div><span>Testbatches in selectie</span><strong>{{ batches|length }}</strong></div>
+        <div><span>Vereiste initiële tests</span><strong>{{ workspace.due_count }}</strong></div>
+        <div><span>Voltooide initiële tests</span><strong>{{ workspace.complete_count }}</strong></div>
+        {% if batch.mix_batch %}<div><span>Vochtgehalte mix</span><strong>{% if batch.mix_batch.moisture_ppm is not none %}{{ batch.mix_batch.moisture_ppm }} ppm{% else %}Niet beschikbaar{% endif %}</strong></div>{% endif %}
     </div>
-    <br>
-{% endfor %}
-{% endif %}
-{% endif %}
+
+    <nav class="batch-search-nav" aria-label="Batchoverzicht">
+        <a href="#batch-results">Testresultaten</a>
+        {% if workspace.show_afterstorage %}<a href="#batch-afterstorage">Afterstorage</a>{% endif %}
+        <a href="#batch-linked">Testbatches</a>
+        {% if batch.mix_batch %}<a href="#batch-mix">Karl-Fischer</a>{% endif %}
+        {% if remarks %}<a href="#batch-remarks">Opmerkingen</a>{% endif %}
+    </nav>
+
+    <section id="batch-results">
+        <span class="batch-search-kicker">Meetgegevens</span>
+        <h2>Testresultaten</h2>
+        <p class="batch-search-notice">Resultaten zijn samengesteld uit {{ batches|length }} testbatch(es); gemiddelden volgen de bestaande berekeningen. Vereisten en frequenties zijn gebaseerd op de huidige productinstellingen, ook voor oudere batches.</p>
+        {% if workspace.initial %}{{ test_cards(workspace.initial) }}{% else %}<p>Geen testresultaten gevonden.</p>{% endif %}
+    </section>
+
+    {% if workspace.show_afterstorage %}
+    <section id="batch-afterstorage">
+        <span class="batch-search-kicker">Na opslag</span>
+        <h2>Afterstorage</h2>
+        <p class="batch-search-muted">Deze resultaten tellen niet mee voor de voortgang van initiële tests.</p>
+        {% if workspace.afterstorage %}{{ test_cards(workspace.afterstorage, true) }}{% else %}<p>Geen afterstorage-tests beschikbaar.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section id="batch-linked">
+        <span class="batch-search-kicker">Traceerbaarheid</span>
+        <h2>Gekoppelde testbatches</h2>
+        <div class="batch-search-linked">
+        {% for item in batches %}
+            <article><strong>{{ item.batch_nr }}</strong><span>{{ item.product_name }} · {{ item.prod_date }}</span></article>
+        {% else %}<p>Geen gekoppelde testbatches.</p>{% endfor %}
+        </div>
+    </section>
+
+    {% if batch.mix_batch %}
+    <section id="batch-mix">
+        <span class="batch-search-kicker">Eigen mix</span>
+        <h2>Karl-Fischer &amp; mixgegevens</h2>
+        <div class="batch-search-details">
+            <div><strong>Mix-batchnummer:</strong> {{ batch.mix_batch.batch_nr }}</div>
+            <div><strong>Mixdatum:</strong> {{ batch.mix_batch.mix_date or "Niet beschikbaar" }}</div>
+            <div><strong>Begingewicht:</strong> {% if batch.mix_batch.initial_weight_kg is not none %}{{ batch.mix_batch.initial_weight_kg }} kg{% else %}Niet beschikbaar{% endif %}</div>
+            <div><strong>Vochtgehalte:</strong> {% if batch.mix_batch.moisture_ppm is not none %}{{ batch.mix_batch.moisture_ppm }} ppm{% else %}Niet beschikbaar{% endif %}</div>
+            <div><strong>Berekening begingewicht:</strong> <span class="batch-search-preserve">{{ batch.mix_batch.initial_weight_expression or "Niet beschikbaar" }}</span></div>
+            {% if batch.mix_batch.remark %}<div><strong>Mix-batch opmerking:</strong> <span class="batch-search-preserve">{{ batch.mix_batch.remark }}</span></div>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if remarks %}
+    <section id="batch-remarks">
+        <span class="batch-search-kicker">Notities</span>
+        <h2>Opmerkingen</h2>
+        <div class="batch-search-details">{% for remark in remarks %}<div><strong>{{ remark.batch_nr }}</strong><div class="batch-search-preserve">{{ remark.remark }}</div></div>{% endfor %}</div>
+    </section>
+    {% endif %}
+    {% elif searched_batch %}
+    <p>Geen batch gevonden voor {{ searched_batch }}.</p>
+    {% endif %}
+</div>
 {% endblock %}

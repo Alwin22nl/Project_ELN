@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import unittest
 from datetime import date
@@ -15,15 +16,26 @@ class SQLiteCursor:
         self.cursor = cursor
 
     def execute(self, query, parameters=()):
-        if "sample_id = ANY(%s)" in query:
-            sample_ids = parameters[0]
-            placeholders = ", ".join("%s" for _ in sample_ids)
-            query = query.replace("sample_id = ANY(%s)", f"sample_id IN ({placeholders})")
-            parameters = tuple(sample_ids)
+        if "ANY(%s)" in query:
+            flattened = []
+            params = iter(parameters)
+            def replace_parameter(match):
+                value = next(params)
+                if match.group(0) == "%s":
+                    flattened.append(value)
+                    return "?"
+                flattened.extend(value)
+                return "IN (" + ", ".join("?" for _ in value) + ")"
+            query = re.sub(r"=\s*ANY\(%s\)|%s", replace_parameter, query)
+            parameters = flattened
+        query = re.sub(r"::(?:integer|boolean)", "", query, flags=re.IGNORECASE)
         self.cursor.execute(query.replace("%s", "?").replace("ILIKE", "LIKE"), parameters)
 
     def fetchall(self):
         return [dict(row) for row in self.cursor.fetchall()]
+
+    def fetchone(self):
+        return dict(self.cursor.fetchone())
 
     def close(self):
         self.cursor.close()
@@ -65,6 +77,30 @@ class BatchSearchRepositoryTests(unittest.TestCase):
                 (2, NULL, 4, 10),
                 (3, NULL, 8, 14),
                 (4, NULL, 1000, 1000);
+            ALTER TABLE samples ADD COLUMN batch_sequence INTEGER DEFAULT 1;
+            ALTER TABLE samples ADD COLUMN use_updated_test_eligibility BOOLEAN DEFAULT 1;
+            ALTER TABLE samples ADD COLUMN after_storage_required BOOLEAN DEFAULT 0;
+            ALTER TABLE product_test_requirements ADD COLUMN frequency INTEGER DEFAULT 1;
+            ALTER TABLE curability ADD COLUMN temp_day1 TEXT;
+            ALTER TABLE curability ADD COLUMN rh_day1 TEXT;
+            ALTER TABLE curability ADD COLUMN temp_day7 TEXT;
+            ALTER TABLE curability ADD COLUMN rh_day7 TEXT;
+            CREATE TABLE after_storage (sample_id INTEGER, afterstorage_id INTEGER, placed_in_oven_at TEXT, removed_from_oven TEXT);
+            CREATE TABLE rheology (sample_id INTEGER, afterstorage_id INTEGER, yield_stress NUMERIC, vis_at_1 NUMERIC, vis_at_5 NUMERIC, vis_at_10 NUMERIC, humidity NUMERIC);
+            CREATE TABLE shore_a (sample_id INTEGER, shore_a_1 NUMERIC, shore_a_2 NUMERIC, shore_a_3 NUMERIC, shore_a_avg NUMERIC, temperature NUMERIC, humidity NUMERIC);
+            CREATE TABLE density (sample_id INTEGER, density_product NUMERIC, vessel_empty NUMERIC, vessel_full NUMERIC);
+            CREATE TABLE tensile_specimen (sample_id INTEGER, specimen_id INTEGER, specimen_no INTEGER, t_max NUMERIC, e_max NUMERIC, t_50 NUMERIC, t_100 NUMERIC);
+            CREATE TABLE tensile_strength (sample_id INTEGER);
+            CREATE TABLE adhesion (sample_id INTEGER, rubber NUMERIC, copper NUMERIC, wood NUMERIC, aluminium NUMERIC, aluminium_anod NUMERIC, lead NUMERIC, rvs NUMERIC, concrete NUMERIC, glass NUMERIC, pvc NUMERIC, pmma NUMERIC, pc NUMERIC);
+            CREATE TABLE epdm_adhesion (sample_id INTEGER, europees NUMERIC, trc NUMERIC, carlisle NUMERIC, rubber NUMERIC, copper NUMERIC, wood NUMERIC, aluminium NUMERIC, aluminium_anod NUMERIC, lead NUMERIC, rvs NUMERIC, concrete NUMERIC, glass NUMERIC, pvc NUMERIC, pmma NUMERIC, pc NUMERIC);
+            CREATE TABLE initial_tack (sample_id INTEGER, initial_tack NUMERIC, area NUMERIC, area_weight NUMERIC, added_weight NUMERIC, humidity NUMERIC);
+            CREATE TABLE skinformation (sample_id INTEGER, afterstorage_id INTEGER, skinformation_time NUMERIC, tack_free_time NUMERIC, temp_skinformation_time NUMERIC, rh_skinformation_time NUMERIC, temp_tack_free_time NUMERIC, rh_tack_free_time NUMERIC);
+            CREATE TABLE shore_a_preparation (sample_id INTEGER, prepared_date TEXT);
+            CREATE TABLE tensile_strength_preparation (sample_id INTEGER, prepared_date TEXT);
+            CREATE TABLE adhesion_preparation (sample_id INTEGER, prepared_date TEXT);
+            CREATE TABLE epdm_adhesion_preparation (sample_id INTEGER, prepared_date TEXT);
+            CREATE TABLE curability_preparation (curability_preparation_id INTEGER, sample_id INTEGER, afterstorage_id INTEGER, prepared_date TEXT);
+            CREATE TABLE curability_stage_attempt (curability_preparation_id INTEGER, stage TEXT, failed_at TEXT, discarded_at TEXT, removed_at TEXT);
             """
         )
         connection_patch = patch(
@@ -114,6 +150,39 @@ class BatchSearchRepositoryTests(unittest.TestCase):
         self.assertEqual(results[0]["values"], {"24h": 6.0, "7d": 12.0})
         self.assertEqual(remarks[0]["remark"], "Sample remark")
 
+    def test_status_query_detects_partial_values_and_stage_readiness(self):
+        self.database.execute("UPDATE curability SET temp_day1='20', rh_day1=' ', temp_day7='20', rh_day7='50' WHERE sample_id=2")
+        self.database.execute("INSERT INTO curability_preparation VALUES (1, 2, NULL, '2026-01-01')")
+        self.database.executemany("INSERT INTO curability_stage_attempt VALUES (1, ?, NULL, NULL, ?)", [("24h", "2026-01-02"), ("7d", None)])
+        context = self.repository.get_search_status_context(
+            self.repository.get_batch_group("LOT", mix_batch_id=1)
+        )
+        result = next(row for row in context["results"] if row["sample_id"] == 2 and row["test_type_id"] == 2)
+        self.assertTrue(result["has_value"])
+        self.assertFalse(result["complete"])
+        self.assertFalse(context["preparations"][0]["stages_ready"])
+        detail = self.repository.get_partial_measurements([2], {2})[0]
+        self.assertEqual(detail["temp_day1"], "20")
+        self.database.execute("UPDATE curability_stage_attempt SET removed_at='2026-01-08' WHERE stage='7d'")
+        self.assertTrue(self.repository.get_search_status_context(
+            self.repository.get_batch_group("LOT", mix_batch_id=1)
+        )["preparations"][0]["stages_ready"])
+
+    def test_tensile_requires_all_four_results_but_not_t50_or_t100(self):
+        self.database.execute("INSERT INTO tensile_strength VALUES (2)")
+        self.database.executemany(
+            "INSERT INTO tensile_specimen VALUES (2, ?, ?, 10, ?, NULL, NULL)",
+            [(number, number, None if number == 4 else 20) for number in range(1, 5)],
+        )
+        batches = self.repository.get_batch_group("LOT", mix_batch_id=1)
+        def result():
+            return next(row for row in self.repository.get_search_status_context(batches)["results"]
+                        if row["sample_id"] == 2 and row["test_type_id"] == 5)
+        self.assertTrue(result()["has_value"])
+        self.assertFalse(result()["complete"])
+        self.database.execute("UPDATE tensile_specimen SET e_max=20 WHERE specimen_no=4")
+        self.assertTrue(result()["complete"])
+
 
 def mix_batch(remark="Mix remark", moisture=Decimal("1250"), expression="=860+956+28"):
     return {
@@ -137,6 +206,9 @@ def sample(sample_id, batch_nr, remark=None):
         "product_id": 1,
         "product_name": "Product A",
         "remark": remark,
+        "batch_sequence": 1,
+        "use_updated_test_eligibility": True,
+        "after_storage_required": False,
     }
 
 
@@ -212,10 +284,140 @@ class BatchSearchMixServiceTests(unittest.TestCase):
         repository.get_batch_group.assert_not_called()
 
 
+class BatchSearchWorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        self.repository = Mock()
+        self.service = BatchSearchService(self.repository)
+        self.repository.get_partial_measurements.return_value = []
+        self.context = {
+            "today": date(2026, 2, 1),
+            "requirements": [],
+            "results": [],
+            "preparations": [],
+            "afterstorage": [],
+        }
+        self.repository.get_search_status_context.return_value = self.context
+
+    def test_frequency_progress_partial_and_recorded_nonrequired_results(self):
+        batches = [sample(1, "A"), sample(2, "B"), sample(3, "C")]
+        batches[1]["batch_sequence"] = 2
+        batches[2]["batch_sequence"] = 3
+        batches[2]["product_id"] = 2
+        self.context["requirements"] = [
+            {"product_id": 1, "test_type_id": 2, "frequency": 2},
+            {"product_id": 2, "test_type_id": 4, "frequency": 2},
+        ]
+        self.context["results"] = [
+            {"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": True},
+            {"sample_id": 2, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": False},
+            {"sample_id": 3, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": True},
+        ]
+        results = [{"test_name": "Curability", "values": {"24h": 1.0, "7d": 2.0}}]
+        workspace = self.service.get_workspace(batches, results)
+        self.assertEqual((workspace["complete_count"], workspace["due_count"], workspace["progress"]), (1, 2, 50))
+        curability = next(card for card in workspace["initial"] if card["name"] == "Curability")
+        self.assertEqual([s["status"] for s in curability["statuses"]],
+                         ["Geregistreerd", "Gedeeltelijk", "Geregistreerd (niet vereist)"])
+        self.assertNotIn("Density", [card["name"] for card in workspace["initial"]])
+
+    def test_recorded_removed_requirement_is_still_loaded(self):
+        self.context["results"] = [
+            {"sample_id": 1, "test_type_id": 4, "afterstorage_id": None, "has_value": True, "complete": True}
+        ]
+        self.repository.get_density.return_value = [{"density_product": 1.23}]
+        workspace = self.service.get_workspace([sample(1, "A")], [])
+        self.assertEqual(workspace["due_count"], 0)
+        self.assertIsNone(workspace["progress"])
+        self.assertEqual(workspace["initial"][0]["results"][0]["values"]["Density"], 1.23)
+        self.assertEqual(workspace["initial"][0]["statuses"][0]["status"], "Geregistreerd (niet vereist)")
+
+    def test_partial_measurements_show_individual_values(self):
+        self.context["requirements"] = [{"product_id": 1, "test_type_id": 2, "frequency": 1}]
+        self.context["results"] = [
+            {"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": False}
+        ]
+        self.repository.get_partial_measurements.return_value = [
+            {"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "day_1": None, "temp_day1": "20 ± 1"}
+        ]
+        workspace = self.service.get_workspace(
+            [sample(1, "A")], [{"test_name": "Curability", "values": {"Status": "No result recorded"}}]
+        )
+        self.assertEqual(workspace["initial"][0]["statuses"][0]["details"][0]["values"],
+                         [("Temperatuur 24h", "20 ± 1")])
+        self.assertEqual(workspace["initial"][0]["results"], [])
+
+    def test_afterstorage_is_separate_and_legacy_skinformation_is_shown(self):
+        batch = sample(1, "OLD")
+        batch["use_updated_test_eligibility"] = False
+        batch["batch_sequence"] = 3
+        self.context["requirements"] = [{"product_id": 1, "test_type_id": 2, "frequency": 2}]
+        self.context["afterstorage"] = [
+            {"sample_id": 1, "afterstorage_id": 123, "removed_from_oven": None}
+        ]
+        workspace = self.service.get_workspace([batch], [])
+        self.assertEqual(workspace["due_count"], 0)
+        self.assertEqual({card["name"] for card in workspace["afterstorage"]}, {"Curability", "Huidvorming"})
+        self.assertEqual({card["statuses"][0]["status"] for card in workspace["afterstorage"]}, {"Gepland"})
+        self.context["afterstorage"][0]["removed_from_oven"] = date(2026, 1, 31)
+        workspace = self.service.get_workspace([batch], [])
+        self.assertEqual({card["statuses"][0]["status"] for card in workspace["afterstorage"]}, {"Nog geen resultaat"})
+
+    def test_invalid_frequency_and_unknown_test_do_not_show_percentage(self):
+        self.context["requirements"] = [
+            {"product_id": 1, "test_type_id": 4, "frequency": 0},
+            {"product_id": 1, "test_type_id": 99, "frequency": 1},
+        ]
+        workspace = self.service.get_workspace([sample(1, "A")], [])
+        self.assertEqual(workspace["unknown_count"], 2)
+        self.assertIsNone(workspace["progress"])
+        self.assertEqual(workspace["initial"][0]["statuses"][0]["status"], "Instellingen controleren")
+
+    def test_legacy_initial_frequency_rules(self):
+        for test_id in range(1, 10):
+            with self.subTest(test_id=test_id):
+                self.assertEqual(
+                    self.service._test_due(test_id, 1, False, True, 2),
+                    test_id in {2, 3, 4, 6, 7},
+                )
+                self.assertTrue(self.service._test_due(test_id, 1, True, True, 2))
+                self.assertTrue(self.service._test_due(test_id, 2, False, True, 2))
+                self.assertFalse(self.service._test_due(test_id, 3, True, True, 2))
+
+    def test_future_and_unfinished_preparation_are_planned(self):
+        batch = sample(1, "A")
+        batch["prod_date"] = date(2026, 1, 30)
+        self.context["requirements"] = [{"product_id": 1, "test_type_id": 2, "frequency": 1}]
+        self.assertEqual(self.service.get_workspace([batch], [])["initial"][0]["statuses"][0]["status"], "Gepland")
+        batch["prod_date"] = date(2026, 1, 1)
+        self.context["preparations"] = [{
+            "sample_id": 1, "test_type_id": 2, "afterstorage_id": None,
+            "prepared_date": date(2026, 1, 20), "stages_ready": False,
+        }]
+        self.assertEqual(self.service.get_workspace([batch], [])["initial"][0]["statuses"][0]["status"], "Gepland")
+        self.context["preparations"][0]["stages_ready"] = True
+        self.assertEqual(self.service.get_workspace([batch], [])["initial"][0]["statuses"][0]["status"], "Nog geen resultaat")
+        self.context["preparations"].append({
+            "sample_id": 1, "test_type_id": 2, "afterstorage_id": None,
+            "prepared_date": date(2026, 1, 25), "stages_ready": False,
+        })
+        self.assertEqual(self.service.get_workspace([batch], [])["initial"][0]["statuses"][0]["status"], "Nog geen resultaat")
+
+
 class BatchSearchMixPageTests(unittest.TestCase):
     def post_search(self, repository, batch_nr="LOT"):
         import app as app_module
 
+        if isinstance(repository.get_search_status_context.return_value, Mock):
+            repository.get_search_status_context.return_value = {
+                "today": date(2026, 2, 1),
+                "requirements": [
+                    {"product_id": 1, "test_type_id": test_id, "frequency": 1}
+                    for test_id in repository.get_required_tests.return_value
+                ] if isinstance(repository.get_required_tests.return_value, list) else [],
+                "afterstorage": [{"sample_id": 1, "afterstorage_id": 101, "removed_from_oven": date(2026, 1, 30)}],
+                "results": [],
+                "preparations": [],
+            }
         with mock_active_user_access(), patch(
             "helper.permissions_service.get_permissions_for_role",
             return_value=PERMISSION_KEYS,
@@ -300,6 +502,50 @@ class BatchSearchMixPageTests(unittest.TestCase):
         repository.get_mix_batches.return_value = [mix_batch(), mix_batch()]
         html = self.post_search(repository).get_data(as_text=True)
         self.assertIn("Neem contact op met de beheerder.", html)
+
+    def test_page_shows_progress_afterstorage_and_disabled_coa(self):
+        repository = Mock()
+        repository.get_mix_batches.return_value = []
+        repository.get_batch_group.return_value = [sample(1, "LOT A")]
+        repository.get_required_tests.return_value = [2]
+        repository.get_curability.side_effect = lambda ids, afterstorage: [
+            {"day_1": 1.2, "day_7": 2.0}
+        ]
+        repository.get_search_status_context.return_value = {
+            "today": date(2026, 2, 1),
+            "requirements": [{"product_id": 1, "test_type_id": 2, "frequency": 1}],
+            "afterstorage": [{"sample_id": 1, "afterstorage_id": 101, "removed_from_oven": None}],
+            "results": [{"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": True}],
+            "preparations": [],
+        }
+        html = self.post_search(repository).get_data(as_text=True)
+        self.assertIn("100% voltooid", html)
+        self.assertIn('id="batch-afterstorage"', html)
+        self.assertIn("Gepland", html)
+        self.assertIn("huidige productinstellingen", html)
+        self.assertRegex(html, r'<button[^>]*disabled[^>]*>Automatische CoA-integratie')
+        self.assertIn('id="batchSearchInput"', html)
+
+    def test_partial_measurements_are_rendered_even_without_an_average(self):
+        repository = Mock()
+        repository.get_mix_batches.return_value = []
+        repository.get_batch_group.return_value = [sample(1, "LOT A")]
+        repository.get_required_tests.return_value = [2]
+        repository.get_curability.return_value = []
+        repository.get_search_status_context.return_value = {
+            "today": date(2026, 2, 1),
+            "requirements": [{"product_id": 1, "test_type_id": 2, "frequency": 1}],
+            "afterstorage": [],
+            "results": [{"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "has_value": True, "complete": False}],
+            "preparations": [],
+        }
+        repository.get_partial_measurements.return_value = [
+            {"sample_id": 1, "test_type_id": 2, "afterstorage_id": None, "temp_day1": "20 ± 1"}
+        ]
+        html = self.post_search(repository).get_data(as_text=True)
+        self.assertIn("Gedeeltelijk", html)
+        self.assertIn("20 ± 1", html)
+        self.assertNotIn("No result recorded", html)
 
 
 if __name__ == "__main__":
