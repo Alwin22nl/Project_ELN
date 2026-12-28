@@ -22,7 +22,7 @@ class CurabilityRetestServiceTests(unittest.TestCase):
             "sample_id[]": "55", "afterstorage_id[]": "", "remark[]": "",
             "day_1[]": "1.5", "temp_day1[]": "23 ± 2",
             "rh_day1[]": "50±5", "day_7[]": "2.5",
-            "temp_day7[]": "-3.5 ± 0.5", "rh_day7[]": "55 ± 3",
+            "temp_day7[]": "-3.5 ± 0.5", "rh_day7[]": "55",
         })
 
         with patch(
