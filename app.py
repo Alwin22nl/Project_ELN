@@ -44,6 +44,15 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax"
 )
+
+
+@app.template_filter("curability_thickness")
+def format_curability_thickness(value):
+    if value is None:
+        return value
+    return format(value, ".3f").replace(".", ",")
+
+
 register_session_timeout(app)
 register_context_processors(app)
 

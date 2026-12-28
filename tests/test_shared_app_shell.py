@@ -524,6 +524,7 @@ window.addEventListener("load", async () => {
 <!doctype html>
 <html><body>
 <form class="global-search"><input type="search" id="globalSearch" name="batch_nr"></form>
+<form><input id="batchSearchInput" name="batch_nr"></form>
 <form><input id="first"><input id="second"></form>
 <script>NAVIGATION_SCRIPT</script>
 <script>
@@ -532,9 +533,10 @@ window.addEventListener("load", () => {
         new KeyboardEvent("keydown", {key: "Enter", bubbles: true, cancelable: true})
     );
     const searchAllowed = pressEnter(document.getElementById("globalSearch"));
+    const batchSearchAllowed = pressEnter(document.getElementById("batchSearchInput"));
     const formBlocked = !pressEnter(document.getElementById("first"));
     const nextFocused = document.activeElement.id === "second";
-    document.body.dataset.testResult = searchAllowed && formBlocked && nextFocused
+    document.body.dataset.testResult = searchAllowed && batchSearchAllowed && formBlocked && nextFocused
         ? "passed" : "failed";
 });
 </script></body></html>

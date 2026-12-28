@@ -2,7 +2,7 @@ import os
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -138,6 +138,7 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
                         "afterstorage_id": None,
                         "batch_nr": "B-11",
                         "product_name": "Product A",
+                        "prod_date": datetime(2026, 12, 1),
                         "due_date": datetime(2026, 12, 8),
                         "action": "Place in oven"
                     },
@@ -199,7 +200,8 @@ class DashboardAfterstorageBatchTests(unittest.TestCase):
         self.assertIn(b"B-11 \xe2\x80\x94 Product A", response.data)
         self.assertIn(b"B-22 AS \xe2\x80\x94 Product B", response.data)
         self.assertIn(b"B-33 AS \xe2\x80\x94 Product C", response.data)
-        self.assertEqual(response.data.count(b"08-12-2026"), 2)
+        self.assertIn(b"01-12-2026", response.data)
+        self.assertEqual(response.data.count(b"08-12-2026"), 1)
         self.assertIn(b"woensdag 9 december", response.data)
         self.assertIn(b"maandag 21 december", response.data)
         self.assertIn(b"donderdag 31 december", response.data)
@@ -464,7 +466,8 @@ window.addEventListener("load", async () => {
             self.skipTest("Chrome, Chromium or Edge is required")
         rows = [
             {"sample_id": 11, "afterstorage_id": None, "batch_nr": "A",
-             "product_name": "A", "due_date": datetime(2026, 12, 8), "action": "Place in oven"},
+             "product_name": "A", "prod_date": datetime(2026, 12, 1),
+             "due_date": datetime(2026, 12, 8), "action": "Place in oven"},
             {"sample_id": 12, "afterstorage_id": 22, "batch_nr": "B",
              "product_name": "B", "due_date": datetime(2026, 12, 8), "action": "Remove from oven"},
         ]
@@ -565,6 +568,8 @@ class AfterstorageSchedulePostgresTests(unittest.TestCase):
             [("Ready", "Remove from oven"), ("Place", "Place in oven"),
              ("Tomorrow", "Upcoming removal"), ("Later", "Upcoming removal")]
         )
+        place = next(row for row in rows if row["batch_nr"] == "Place")
+        self.assertEqual(place["due_date"].date() - place["prod_date"], timedelta(days=7))
         self.assertNotIn("Ready", [row["batch_nr"] for row in rows_after_removal])
         with connection.cursor() as cursor:
             cursor.execute("SELECT removed_from_oven IS NOT NULL, remark FROM after_storage WHERE afterstorage_id = 11")

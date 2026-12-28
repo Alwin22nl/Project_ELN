@@ -36,7 +36,7 @@ class CurabilityRetestServiceTests(unittest.TestCase):
         )
         self.assertTrue(connection.committed)
         self.assertEqual(inserted[5:7], ("23 ± 2", "50±5"))
-        self.assertEqual(inserted[8:10], ("-3.5 ± 0.5", "55"))
+        self.assertEqual(inserted[8:10], ("-3.5 ± 0.5", "55 ± 3"))
         limits.return_value.process_test.assert_called_once_with(
             sample_id=55, test_key="curability",
             results={"day_1": 1.5, "day_7": 2.5}, test_stage="initial",

@@ -1,12 +1,37 @@
 from functools import lru_cache
+from functools import wraps
+from contextlib import contextmanager, nullcontext
+
+
+@contextmanager
+def sample_result_lock(sample_id):
+    from database import get_connection
+
+    connection = get_connection()
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_lock_shared(%s, %s)", (192781, int(sample_id)))
+        yield
+    finally:
+        connection.close()
+
+
+def synchronized_result(method):
+    @wraps(method)
+    def wrapped(self, sample_id, *args, **kwargs):
+        with self.result_lock(sample_id):
+            return method(self, sample_id, *args, **kwargs)
+    return wrapped
 
 
 class LimitProcessingService:
-    def __init__(self, evaluation_service, flag_service, limits_repository):
+    def __init__(self, evaluation_service, flag_service, limits_repository, result_lock=None):
         self.evaluation_service = evaluation_service
         self.flag_service = flag_service
         self.limits_repository = limits_repository
+        self.result_lock = result_lock or (lambda sample_id: nullcontext())
 
+    @synchronized_result
     def process_test(
             self,
             sample_id,
@@ -35,6 +60,7 @@ class LimitProcessingService:
             test_stage=test_stage
         )
 
+    @synchronized_result
     def process_tensile(
             self,
             sample_id,
@@ -77,5 +103,6 @@ def get_limit_processing_service():
     return LimitProcessingService(
         evaluation_service,
         flag_service,
-        limits_repository
+        limits_repository,
+        result_lock=sample_result_lock
     )

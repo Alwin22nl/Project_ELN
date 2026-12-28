@@ -57,6 +57,10 @@
                                     {% endfor %}
                                 </div>
                                 {% endif %}
+                                {% if change.sample_product_context %}
+                                <div>Mix-batch: {{ change.sample_product_context.old_mix_batch_name }} → {{ change.sample_product_context.new_mix_batch_name }}</div>
+                                <small>De volgordes van beide producten en de testfrequentie van andere batches kunnen wijzigen. Bestaande resultaten worden opnieuw aan de nieuwe limieten getoetst.</small>
+                                {% endif %}
                             </td>
                             <td>
                                 {{ change.reason }}

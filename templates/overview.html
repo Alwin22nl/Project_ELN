@@ -65,14 +65,26 @@ Zettex ELN
                     {% elif loop.index0 == 1 %}
                         <td></td>
                     {% elif averages[field] is not none %}
-                        <td>{{ averages[field] }}</td>
+                        <td>
+                            {% if field in ["day_1", "day_7"] %}
+                                {{ averages[field]|curability_thickness }}
+                            {% else %}
+                                {{ averages[field] }}
+                            {% endif %}
+                        </td>
                     {% else %}
                         <td></td>
                     {% endif %}
                 {% endfor %}
                 {% for title, field in as_columns %}
                     {% if averages[field] is not none %}
-                        <td>{{ averages[field] }}</td>
+                        <td>
+                            {% if field in ["day_1_as", "day_7_as"] %}
+                                {{ averages[field]|curability_thickness }}
+                            {% else %}
+                                {{ averages[field] }}
+                            {% endif %}
+                        </td>
                     {% else %}
                         <td></td>
                     {% endif %}
@@ -157,6 +169,10 @@ Zettex ELN
 
                                 {{ row[field].strftime('%d-%m-%Y') }}
 
+                            {% elif is_curabilityday1 or is_curabilityday7 %}
+
+                                {{ row[field]|curability_thickness }}
+
                             {% else %}
 
                                 {{ row[field] }}
@@ -215,7 +231,11 @@ Zettex ELN
                     >
 
                         {% if row[field] is not none %}
-                            {{ row[field] }}
+                            {% if is_curabilityday1 or is_curabilityday7 %}
+                                {{ row[field]|curability_thickness }}
+                            {% else %}
+                                {{ row[field] }}
+                            {% endif %}
                         {% endif %}
 
                     </td>

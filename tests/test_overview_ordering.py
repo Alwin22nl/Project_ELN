@@ -1,3 +1,4 @@
+import re
 import sqlite3
 import unittest
 from datetime import date
@@ -86,6 +87,52 @@ class OverviewOrderingTests(unittest.TestCase):
 
         rows = repository.get_results(product_id=1, date_from=date(2026, 2, 1))
         self.assertEqual([row["batch_nr"] for row in rows], ["SAME-A", "SAME-B", "LATE"])
+
+    def test_curability_values_and_averages_include_three_decimals(self):
+        import app as app_module
+
+        self.database.executescript(
+            """
+            INSERT INTO product_test_requirements VALUES (1, 2), (1, 4);
+            INSERT INTO after_storage VALUES (2, 22), (3, 33);
+            INSERT INTO curability VALUES
+                (2, NULL, 1, 1.2), (3, NULL, 0, 1.23456),
+                (2, 22, 2.5, NULL), (3, 33, 0, 3.45678);
+            INSERT INTO density VALUES (2, 9.5);
+            """
+        )
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS,
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+            response = client.get("/overview?product_id=1")
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        table = re.search(r'<table class="nice-table">(.*?)</table>', html, re.DOTALL).group(1)
+        rows = re.findall(r"<tr(?:\s[^>]*)?>(.*?)</tr>", table, re.DOTALL)
+        cells = [
+            [re.sub(r"<[^>]*>", "", cell).strip()
+             for cell in re.findall(r"<td(?:\s[^>]*)?>(.*?)</td>", row, re.DOTALL)]
+            for row in rows[1:]
+        ]
+        self.assertEqual(
+            cells[0], ["Average", "", "0,500", "1,217", "9.5", "1,250", "3,457"]
+        )
+        self.assertEqual(
+            cells[1], ["EARLY", "10-01-2026", "1,000", "1,200", "9.5", "2,500", ""]
+        )
+        self.assertEqual(
+            cells[2], ["SAME-A", "01-02-2026", "0,000", "1,235", "", "0,000", "3,457"]
+        )
+        self.assertEqual(cells[3][2:], ["", "", "", "", ""])
 
     def test_filtered_page_keeps_average_before_chronological_batches(self):
         import app as app_module

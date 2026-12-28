@@ -35,6 +35,7 @@ document.addEventListener("keydown", function (event) {
         !target
         || typeof target.closest !== "function"
         || target.id === "globalSearch"
+        || target.id === "batchSearchInput"
         || target.closest("textarea")
         || target.isContentEditable
     ) {

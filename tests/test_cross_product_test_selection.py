@@ -2,12 +2,50 @@ import re
 import unittest
 from contextlib import ExitStack
 from datetime import datetime, timezone
+from decimal import Decimal
 from unittest.mock import patch
 
 from config.permissions import PERMISSION_KEYS
 from tests.auth_test_helpers import mock_active_user_access
 
 class CrossProductSelectionTests(unittest.TestCase):
+    def test_curability_recent_results_show_three_decimal_places(self):
+        import app as app_module
+
+        results = [
+            {
+                "display_name": "B-1", "day_1": Decimal("0"),
+                "day_7": Decimal("1.2346"), "temp_day1": "23 ± 2",
+                "rh_day1": "50", "temp_day7": "22", "rh_day7": "55",
+            },
+            {
+                "display_name": "B-2", "day_1": Decimal("1.2"),
+                "day_7": None, "temp_day1": "23", "rh_day1": "50",
+                "temp_day7": "22", "rh_day7": "55",
+            },
+        ]
+        with mock_active_user_access(), patch(
+            "helper.permissions_service.get_permissions_for_role",
+            return_value=PERMISSION_KEYS,
+        ), patch(
+            "routes.curability.service.get_test_overview", return_value=([], results),
+        ), patch(
+            "services.notifications_service.NotificationsService.has_active_notifications",
+            return_value=False,
+        ):
+            client = app_module.app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["role"] = "admin"
+            response = client.get("/test/curability/curability_test")
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertRegex(html, r"<td>0,000</td>\s*<td>23 ± 2</td>")
+        self.assertIn("<td>1,235</td>", html)
+        self.assertIn("<td>1,200</td>", html)
+        self.assertIn("<td>None</td>", html)
+
     def test_skinformation_timer_is_in_header_above_test_inputs(self):
         import app as app_module
 
