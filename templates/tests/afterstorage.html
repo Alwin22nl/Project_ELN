@@ -28,7 +28,7 @@
                     <label class="checkbox-label">
                         <input type="checkbox" name="sample_id[]" value="{{ row.sample_id }}">
                         <span>{{ row.batch_nr }} — {{ row.product_name }}
-                            <span class="afterstorage-due-date">({{ row.due_date.strftime('%d-%m-%Y') }})</span>
+                            <span class="afterstorage-due-date">({{ row.prod_date.strftime('%d-%m-%Y') }})</span>
                         </span>
                     </label>
                     {% endfor %}

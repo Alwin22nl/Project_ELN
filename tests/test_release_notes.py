@@ -39,6 +39,7 @@ class ReleaseNotesTests(unittest.TestCase):
             response.data
         )
         self.assertIn(b"Curability thickness results are displayed with three", response.data)
+        self.assertIn(b"The afterstorage placement list now shows each batch", response.data)
         self.assertIn(b"Test-batch registration defaults to automatic mix-batch", response.data)
         self.assertIn(b"Batch search now shows test progress by batch and frequency", response.data)
         self.assertIn(b"Curability temperature and humidity results containing", response.data)

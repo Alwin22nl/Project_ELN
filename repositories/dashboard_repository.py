@@ -96,6 +96,7 @@ class DashboardRepository:
                     samples.sample_id,
                     samples.batch_nr,
                     products.product_name,
+                    samples.prod_date,
                     NULL AS afterstorage_id,
                     samples.prod_date + INTERVAL '7 days'
                         AS due_date,
@@ -114,6 +115,7 @@ class DashboardRepository:
                     samples.sample_id,
                     samples.batch_nr,
                     products.product_name,
+                    samples.prod_date,
                     a.afterstorage_id,
                     a.placed_in_oven_at::date + INTERVAL '28 days'
                         AS due_date,
