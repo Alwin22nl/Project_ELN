@@ -60,7 +60,7 @@
             <span class="batch-search-kicker">{% if batch.mix_batch %}Mix-batch{% else %}Batch{% endif %}</span>
             <h2>{{ batch.batch_nr }}</h2>
             <p>{{ batch.product_name }}</p>
-            {% if batch.mix_batch and batch.mix_batch.mix_date %}<p>Mixdatum: {{ batch.mix_batch.mix_date }}</p>{% endif %}
+            {% if batch.mix_batch and batch.mix_batch.mix_date %}<p>Mixdatum: {{ batch.mix_batch.mix_date.strftime('%d-%m-%Y') }}</p>{% endif %}
         </div>
         <div class="batch-search-progress">
             <div class="batch-search-progress-heading"><strong>Voortgang initiële tests</strong>
@@ -108,7 +108,7 @@
         <h2>Gekoppelde testbatches</h2>
         <div class="batch-search-linked">
         {% for item in batches %}
-            <article><strong>{{ item.batch_nr }}</strong><span>{{ item.product_name }} · {{ item.prod_date }}</span></article>
+            <article><strong>{{ item.batch_nr }}</strong><span>{{ item.product_name }} · {{ item.prod_date.strftime('%d-%m-%Y') }}</span></article>
         {% else %}<p>Geen gekoppelde testbatches.</p>{% endfor %}
         </div>
     </section>
@@ -119,7 +119,7 @@
         <h2>Karl-Fischer &amp; mixgegevens</h2>
         <div class="batch-search-details">
             <div><strong>Mix-batchnummer:</strong> {{ batch.mix_batch.batch_nr }}</div>
-            <div><strong>Mixdatum:</strong> {{ batch.mix_batch.mix_date or "Niet beschikbaar" }}</div>
+            <div><strong>Mixdatum:</strong> {% if batch.mix_batch.mix_date %}{{ batch.mix_batch.mix_date.strftime('%d-%m-%Y') }}{% else %}Niet beschikbaar{% endif %}</div>
             <div><strong>Begingewicht:</strong> {% if batch.mix_batch.initial_weight_kg is not none %}{{ batch.mix_batch.initial_weight_kg }} kg{% else %}Niet beschikbaar{% endif %}</div>
             <div><strong>Vochtgehalte:</strong> {% if batch.mix_batch.moisture_ppm is not none %}{{ batch.mix_batch.moisture_ppm }} ppm{% else %}Niet beschikbaar{% endif %}</div>
             <div><strong>Berekening begingewicht:</strong> <span class="batch-search-preserve">{{ batch.mix_batch.initial_weight_expression or "Niet beschikbaar" }}</span></div>

@@ -477,6 +477,10 @@ class BatchSearchMixPageTests(unittest.TestCase):
         self.assertIn("1250 ppm", html)
         self.assertIn("1844 kg", html)
         self.assertIn("Niet beschikbaar", html)
+        self.assertIn("02-01-2026", html)
+        self.assertEqual(html.count("01-01-2026"), 2)
+        self.assertNotIn("2026-01-01", html)
+        self.assertNotIn("2026-01-02", html)
         self.assertNotIn("Mix-batch opmerking:", html)
         self.assertIn("Sample remark", html)
 
