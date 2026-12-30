@@ -7,8 +7,10 @@ from flask import(
     session,
     flash
 )
+from flask import jsonify
 
 from datetime import datetime
+from itertools import zip_longest
 from helper import permission_required
 
 from repositories.curability_repository import CurabilityRepository
@@ -199,10 +201,27 @@ def curability_test():
 
         except ValueError as e:
             flash(str(e), "error")
+            samples, results = service.get_test_overview()
+            form_rows = [
+                dict(zip(
+                    ("sample_id", "afterstorage_id", "day_1", "day_7", "remark"),
+                    values
+                ))
+                for values in zip_longest(
+                    request.form.getlist("sample_id[]"),
+                    request.form.getlist("afterstorage_id[]"),
+                    request.form.getlist("day_1[]"),
+                    request.form.getlist("day_7[]"),
+                    request.form.getlist("remark[]"),
+                    fillvalue=""
+                )
+            ]
+            return render_template(
+                "tests/curability/curability_test.html",
+                samples=samples, results=results, form_rows=form_rows
+            ), 400
 
-        return redirect(
-            url_for("curability.curability_test")
-        )
+        return redirect(url_for("curability.curability_test"))
 
     samples, results = service.get_test_overview()
 
@@ -211,3 +230,22 @@ def curability_test():
         samples=samples,
         results=results
     )
+
+
+@curability_bp.route("/curability/conditions")
+@permission_required("test.curability")
+def curability_conditions():
+    sample_id = request.args.get("sample_id", type=int)
+    raw_afterstorage_id = request.args.get("afterstorage_id", "")
+    afterstorage_id = request.args.get("afterstorage_id", type=int)
+    if (
+        sample_id is None or sample_id <= 0
+        or (raw_afterstorage_id and (
+            afterstorage_id is None or afterstorage_id <= 0
+        ))
+    ):
+        return jsonify(error="Selecteer een geldige batch."), 400
+    try:
+        return jsonify(repository.get_conditions_preview(sample_id, afterstorage_id))
+    except ValueError as error:
+        return jsonify(error=str(error)), 400

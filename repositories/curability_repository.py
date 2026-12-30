@@ -1,8 +1,55 @@
 from models.curability import CurabilityPrep, CurabilityTest
 from database import get_connection, get_dict_cursor
 from psycopg2.errors import UniqueViolation
+from repositories.ambient_logbook_repository import LOGBOOK_RECONCILE_LOCK
+from services.curability_conditions import calculate_conditions
 
 class CurabilityRepository:
+    @staticmethod
+    def _conditions_for_preparation(cursor, preparation_id):
+        cursor.execute(
+            """
+            SELECT attempt.curability_stage_attempt_id, attempt.stage,
+                   attempt.prepared_at, attempt.removed_at,
+                   reading.recorded_at, reading.temperature_c, reading.humidity_percent
+            FROM curability_stage_attempt AS attempt
+            LEFT JOIN ambient_logbook_readings AS reading
+              ON reading.present_in_source = TRUE
+             AND reading.recorded_at >= attempt.prepared_at
+             AND reading.recorded_at <= attempt.prepared_at +
+                 CASE WHEN attempt.stage = '24h' THEN INTERVAL '24 hours'
+                      ELSE INTERVAL '7 days' END
+            WHERE attempt.curability_preparation_id = %s
+              AND attempt.failed_at IS NULL
+              AND attempt.discarded_at IS NULL
+            ORDER BY attempt.stage, reading.recorded_at
+            """,
+            (preparation_id,)
+        )
+        return calculate_conditions(cursor.fetchall())
+
+    def get_conditions_preview(self, sample_id, afterstorage_id):
+        connection = get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                """
+                SELECT curability_preparation_id
+                FROM curability_preparation
+                WHERE sample_id = %s AND afterstorage_id IS NOT DISTINCT FROM %s
+                """,
+                (sample_id, afterstorage_id)
+            )
+            preparation = cursor.fetchone()
+            if preparation is None or self._curability_result_exists(
+                cursor, sample_id, afterstorage_id
+            ):
+                raise ValueError("Deze batch is niet beschikbaar voor resultaten.")
+            return self._conditions_for_preparation(cursor, preparation[0])
+        finally:
+            cursor.close()
+            connection.close()
+
     def add_curability_preps(self, results: list[CurabilityPrep]):
         connection = get_connection()
         cursor = connection.cursor()
@@ -99,6 +146,8 @@ class CurabilityRepository:
         cursor = connection.cursor()
 
         try:
+            # Coordinate with logbook reconciliation until the result commits.
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", LOGBOOK_RECONCILE_LOCK)
             for result in results:
                 if result.afterstorage_id is None:
                     cursor.execute(
@@ -156,6 +205,19 @@ class CurabilityRepository:
                         "zijn afgerond voordat resultaten kunnen worden opgeslagen."
                     )
 
+                conditions = self._conditions_for_preparation(
+                    cursor, curability_preparation_id
+                )
+                if any(conditions[stage]["count"] < 2 for stage in ("24h", "7d")):
+                    raise ValueError(
+                        "Minimaal twee logboekmetingen per periode zijn vereist."
+                    )
+                if conditions["token"] != result.conditions_token:
+                    raise ValueError(
+                        "De logboekgegevens of voorbereiding zijn gewijzigd. "
+                        "Controleer de berekening opnieuw voordat u opslaat."
+                    )
+
                 cursor.execute(
                     """
                     INSERT INTO curability
@@ -180,11 +242,11 @@ class CurabilityRepository:
                         result.operator_id,
                         result.remark,
                         result.day_1,
-                        result.temp_day1,
-                        result.rh_day1,
+                        conditions["24h"]["temperature"],
+                        conditions["24h"]["humidity"],
                         result.day_7,
-                        result.temp_day7,
-                        result.rh_day7,
+                        conditions["7d"]["temperature"],
+                        conditions["7d"]["humidity"],
                     )
                 )
 

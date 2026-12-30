@@ -399,7 +399,8 @@ class LimitProcessingTests(unittest.TestCase):
                 "sample_id[]": ["5"], "afterstorage_id[]": ["50"],
                 "remark[]": [""], "day_1[]": ["1"], "temp_day1[]": ["23"],
                 "rh_day1[]": ["50"], "day_7[]": ["2"],
-                "temp_day7[]": ["23"], "rh_day7[]": ["50"]
+                "temp_day7[]": ["23"], "rh_day7[]": ["50"],
+                "conditions_token[]": ["preview"]
             }), operator_id=2)
 
             repository = Mock()
@@ -461,6 +462,31 @@ class LimitProcessingTests(unittest.TestCase):
         })
         self.assertEqual(processor.process_test.call_count, 8)
         processor.process_tensile.assert_called_once()
+
+    def test_active_limit_batch_query_filters_by_user_and_type(self):
+        from repositories.notifications_repository import NotificationsRepository
+
+        connection = Mock()
+        cursor = Mock()
+        rows = [{"notification_id": 25}]
+        cursor.fetchall.return_value = rows
+
+        with patch(
+            "repositories.notifications_repository.get_connection",
+            return_value=connection
+        ), patch(
+            "repositories.notifications_repository.get_dict_cursor",
+            return_value=cursor
+        ):
+            result = NotificationsRepository().get_active_limit_batch_notifications(17)
+
+        query, params = cursor.execute.call_args.args
+        self.assertRegex(
+            query,
+            r"WHERE user_id = %s\s+AND notification_type = 'limit_exceeded'"
+        )
+        self.assertEqual(params, (17,))
+        self.assertEqual(result, rows)
 
     def test_notification_summary_keeps_batch_alerts_individual_and_dismissible(self):
         from services.notifications_service import NotificationsService

@@ -2,6 +2,8 @@ from psycopg2.extras import execute_values
 
 from database import get_connection, get_dict_cursor
 
+LOGBOOK_RECONCILE_LOCK = (192782, 1)
+
 
 def get_graph_data(year):
     connection = get_connection()
@@ -33,7 +35,7 @@ def reconcile_readings(readings, ensure_source_unchanged, finish_import=None):
     try:
         with connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", (192782, 1))
+                cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", LOGBOOK_RECONCILE_LOCK)
                 ensure_source_unchanged()
                 cursor.execute("""
                     CREATE TEMP TABLE ambient_logbook_import (

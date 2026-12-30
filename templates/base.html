@@ -100,7 +100,7 @@
                     href="{{ url_for('graphs.index') }}"
                 >
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M5 16l5-5 4 3 6-8"/></svg>
-                    <span>Graphs</span>
+                    <span>Grafieken</span>
                 </a>
                 {% endif %}
                 {% if has_permission("products.view") or has_permission("products.manage") %}
@@ -399,7 +399,21 @@
             </div>
             <ul>
                 <li>
-                    Graphs now shows yearly temperature and humidity readings,
+                    Fixed an error that prevented notifications from loading.
+                </li>
+                <li>
+                    Curability measurements have one button to refresh all batch
+                    calculations, with logbook summaries below the input table.
+                </li>
+                <li>
+                    The chart navigation and pages are now named Grafieken.
+                </li>
+                <li>
+                    Curability results preview and save the logbook temperature
+                    and humidity averages and sample deviations for each stage.
+                </li>
+                <li>
+                    Grafieken now shows yearly temperature and humidity readings,
                     with a manual logbook import and configurable permissions.
                 </li>
                 <li>

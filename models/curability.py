@@ -13,15 +13,11 @@ class CurabilityPrep:
 @dataclass
 class CurabilityTest: 
     sample_id: str
-    afterstorage_id: Optional[str]
+    afterstorage_id: Optional[int]
     operator_id: int
     remark: str
 
     day_1: float
-    temp_day1: str
-    rh_day1: str
-
     day_7: float
-    temp_day7: str
-    rh_day7: str
+    conditions_token: str
 

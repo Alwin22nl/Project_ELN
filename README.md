@@ -9,7 +9,7 @@ The preference is saved per user in the current browser and device.
 The importer reads the `Logboek` worksheet from
 `L:\R&D\Quality Control\Logboek & Tool Temp. & RH%.xlsx` only when an
 authorized user clicks the import button on the temperature and humidity
-Graphs page. It does not import automatically at startup or when Excel is
+page under Grafieken. It does not import automatically at startup or when Excel is
 saved. The existing workbook's large formatted range makes each import take
 some time. The workbook is never modified.
 
@@ -44,8 +44,8 @@ On the dedicated Windows PC:
 4. If the previous automatic-import task was configured in Windows Task
    Scheduler, disable it and stop any previously running importer process.
 
-The **Graphs** navigation opens the temperature and humidity graphs. The
-Graphs permission controls viewing, and a separate import permission controls
+The **Grafieken** navigation opens the temperature and humidity graphs. The
+**Grafieken bekijken** permission controls viewing, and a separate import permission controls
 the manual import button; the latter also requires graph-view permission.
 Both permissions are initially assigned only to the built-in admin role and
 can be assigned to other roles in Administration. The button starts an import
@@ -54,6 +54,16 @@ Keep the application running while an import is in progress; if it stops, retry
 the import after restarting it. Check the application logs for import errors.
 The graphs refresh after a successful import. Readings removed from Excel
 remain in the database but are not shown in the graphs.
+
+Curability results use the imported logbook, not the current Excel file: import
+the latest readings before entering results. Each stage displays temperature
+and humidity as arithmetic mean ± sample standard deviation, to one decimal
+place, for readings from that stage's preparation time through its 24-hour or
+7-day due time, inclusive. Repeated stages use their own preparation times.
+The form shows the interval and reading count; at least two readings are
+required per stage, but that count does not guarantee complete coverage.
+Refresh the calculation if the logbook or preparation changes before saving.
+Previously saved results are not recalculated.
 
 Goal of v1.0: 
 the Goal of V1 is to replace the excel-based lab records for quality control for a basic data management system to record and display the results.

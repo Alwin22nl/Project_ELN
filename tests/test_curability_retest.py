@@ -16,17 +16,25 @@ from tests.auth_test_helpers import mock_active_user_access
 
 
 class CurabilityRetestServiceTests(unittest.TestCase):
-    def test_result_preserves_temperature_and_humidity_tolerances(self):
+    def test_result_saves_server_calculations_not_submitted_conditions(self):
         connection = _FakeConnection(completed_stages=["24h", "7d"])
         form = MultiDict({
             "sample_id[]": "55", "afterstorage_id[]": "", "remark[]": "",
-            "day_1[]": "1.5", "temp_day1[]": "23 ± 2",
-            "rh_day1[]": "50±5", "day_7[]": "2.5",
-            "temp_day7[]": "-3.5 ± 0.5", "rh_day7[]": "55",
+            "day_1[]": "1.5", "temp_day1[]": "999",
+            "rh_day1[]": "999", "day_7[]": "2.5",
+            "temp_day7[]": "999", "rh_day7[]": "999",
+            "conditions_token[]": "preview",
         })
+        conditions = {
+            "24h": {"count": 2, "temperature": "23.0 ± 2.0", "humidity": "50.0 ± 5.0"},
+            "7d": {"count": 2, "temperature": "22.0 ± 0.5", "humidity": "55.0 ± 3.0"},
+            "token": "preview",
+        }
 
         with patch(
             "repositories.curability_repository.get_connection", return_value=connection
+        ), patch.object(
+            CurabilityRepository, "_conditions_for_preparation", return_value=conditions
         ), patch("services.curability_service.get_limit_processing_service") as limits:
             CurabilityService(CurabilityRepository()).submit_test_result(form, 7)
 
@@ -35,25 +43,22 @@ class CurabilityRetestServiceTests(unittest.TestCase):
             if "INSERT INTO curability" in query
         )
         self.assertTrue(connection.committed)
-        self.assertEqual(inserted[5:7], ("23 ± 2", "50±5"))
-        self.assertEqual(inserted[8:10], ("-3.5 ± 0.5", "55 ± 3"))
+        self.assertEqual(inserted[5:7], ("23.0 ± 2.0", "50.0 ± 5.0"))
+        self.assertEqual(inserted[8:10], ("22.0 ± 0.5", "55.0 ± 3.0"))
         limits.return_value.process_test.assert_called_once_with(
             sample_id=55, test_key="curability",
             results={"day_1": 1.5, "day_7": 2.5}, test_stage="initial",
         )
 
-    def test_result_rejects_malformed_tolerances_without_saving(self):
-        for value in ("23 ±", "± 2", "23 ± 2 ± 1", "invalid", ""):
-            with self.subTest(value=value):
-                repository = Mock()
-                form = MultiDict({
-                    "sample_id[]": "55", "afterstorage_id[]": "", "remark[]": "",
-                    "day_1[]": "1", "temp_day1[]": value, "rh_day1[]": "50",
-                    "day_7[]": "2", "temp_day7[]": "23", "rh_day7[]": "50",
-                })
-                with self.assertRaises(ValueError):
-                    CurabilityService(repository).submit_test_result(form, 7)
-                repository.add_results.assert_not_called()
+    def test_result_rejects_missing_preview_without_saving(self):
+        repository = Mock()
+        form = MultiDict({
+            "sample_id[]": "55", "afterstorage_id[]": "", "remark[]": "",
+            "day_1[]": "1", "day_7[]": "2",
+        })
+        with self.assertRaises(ValueError):
+            CurabilityService(repository).submit_test_result(form, 7)
+        repository.add_results.assert_not_called()
 
     def test_repeat_requires_stage_reason_and_manual_start_time(self):
         repository = _RecordingRepeatRepository()
@@ -287,11 +292,8 @@ class CurabilityRetestRepositoryTests(unittest.TestCase):
             operator_id=7,
             remark="",
             day_1=1.0,
-            temp_day1="20.0",
-            rh_day1="50.0",
             day_7=2.0,
-            temp_day7="20.0",
-            rh_day7="50.0"
+            conditions_token="preview"
         )
         with patch(
             "repositories.curability_repository.get_connection",

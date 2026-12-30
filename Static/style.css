@@ -2926,7 +2926,60 @@ html[data-sidebar-theme="yellow"] .sidebar {
     resize: vertical;
 }
 
-.page button:is([type="submit"], :not([type]), .remove-row),
+.curability-refresh-action {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.conditions-summaries {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.conditions-card {
+    flex: 0 1 300px;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: 7px;
+    background: var(--app-surface);
+    color: var(--app-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.conditions-batch {
+    margin-bottom: 5px;
+    color: var(--app-text);
+    font-weight: 600;
+}
+
+.conditions-period + .conditions-period {
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid var(--app-border);
+}
+
+.conditions-period-heading {
+    color: var(--app-text);
+    font-weight: 600;
+}
+
+.conditions-period-dates {
+    margin-top: 2px;
+}
+
+.conditions-period-warning {
+    margin-top: 3px;
+    color: #92400e;
+    font-weight: 600;
+}
+
+.page button:is([type="submit"], :not([type]), .remove-row, .curability-refresh),
 .page .curability-selection-item button,
 .page a.btn-secondary {
     width: auto;
@@ -2939,20 +2992,20 @@ html[data-sidebar-theme="yellow"] .sidebar {
     cursor: pointer;
 }
 
-.page button:is([type="submit"], :not([type]), .remove-row):enabled:hover,
+.page button:is([type="submit"], :not([type]), .remove-row, .curability-refresh):enabled:hover,
 .page .curability-selection-item button:enabled:hover,
 .page a.btn-secondary:hover {
     background: var(--app-button-hover);
 }
 
-.page button:is([type="submit"], :not([type]), .remove-row):focus-visible,
+.page button:is([type="submit"], :not([type]), .remove-row, .curability-refresh):focus-visible,
 .page .curability-selection-item button:focus-visible,
 .page a.btn-secondary:focus-visible {
     outline: 3px solid var(--app-focus);
     outline-offset: 2px;
 }
 
-.page button:is([type="submit"], :not([type]), .remove-row):disabled,
+.page button:is([type="submit"], :not([type]), .remove-row, .curability-refresh):disabled,
 .page .curability-selection-item button:disabled {
     opacity: 0.55;
     cursor: not-allowed;

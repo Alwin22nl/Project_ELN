@@ -39,8 +39,13 @@ class ReleaseNotesTests(unittest.TestCase):
             b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.3',
             response.data
         )
+        self.assertIn(b"Fixed an error that prevented notifications from loading.", response.data)
+        self.assertIn(b"Curability measurements have one button to refresh all batch", response.data)
+        self.assertIn(b"calculations, with logbook summaries below the input table.", response.data)
+        self.assertIn(b"The chart navigation and pages are now named Grafieken.", response.data)
         self.assertIn(b"Temperature and humidity logbook readings can now be", response.data)
-        self.assertIn(b"Graphs now shows yearly temperature and humidity readings", response.data)
+        self.assertIn(b"Curability results preview and save the logbook temperature", response.data)
+        self.assertIn(b"Grafieken now shows yearly temperature and humidity readings", response.data)
         self.assertIn(b"Curability thickness results are displayed with three", response.data)
         self.assertIn(b"The afterstorage placement list now shows each batch", response.data)
         self.assertIn(b"Test-batch registration defaults to automatic mix-batch", response.data)

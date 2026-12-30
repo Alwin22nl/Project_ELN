@@ -125,31 +125,20 @@ class CurabilityService:
 
         return stages, reason, prepared_at
 
-    @staticmethod
-    def _parse_condition_value(value):
-        value = value.strip()
-        parts = value.split("±")
-        if len(parts) not in (1, 2):
-            raise ValueError("Voer een getal in, eventueel met ± en een afwijking.")
-        try:
-            for part in parts:
-                float(part)
-        except ValueError:
-            raise ValueError(
-                "Voer een getal in, eventueel met ± en een afwijking."
-            ) from None
-        return value
-
     def submit_test_result(self, form, operator_id):
         sample_ids = form.getlist("sample_id[]")
         afterstorage_ids = form.getlist("afterstorage_id[]")
         remarks = form.getlist("remark[]")
         day_1s = form.getlist("day_1[]")
-        temp_day1s = form.getlist("temp_day1[]")
-        rh_day1s = form.getlist("rh_day1[]")
         day_7s = form.getlist("day_7[]")
-        temp_day7s = form.getlist("temp_day7[]")
-        rh_day7s = form.getlist("rh_day7[]")
+        conditions_tokens = form.getlist("conditions_token[]")
+
+        if not sample_ids:
+            raise ValueError("Selecteer minimaal één batch.")
+        if any(len(values) != len(sample_ids) for values in (
+            afterstorage_ids, remarks, day_1s, day_7s, conditions_tokens
+        )):
+            raise ValueError("Controleer de ingevoerde resultaten en berekeningen.")
 
         results = []
         seen_results = set()
@@ -158,14 +147,17 @@ class CurabilityService:
             if sample_ids[i] == "":
                 continue
 
-            sample_id = int(sample_ids[i])
-            afterstorage_id = None
-
-            if i < len(afterstorage_ids):
-                value = afterstorage_ids[i]
-
-                if value != "":
-                    afterstorage_id = value
+            try:
+                sample_id = int(sample_ids[i])
+                afterstorage_id = (
+                    int(afterstorage_ids[i]) if afterstorage_ids[i] else None
+                )
+                day_1 = float(day_1s[i])
+                day_7 = float(day_7s[i])
+            except ValueError:
+                raise ValueError("Controleer de ingevoerde resultaten.") from None
+            if sample_id <= 0 or (afterstorage_id is not None and afterstorage_id <= 0):
+                raise ValueError("Selecteer een geldige batch.")
 
             result_key = (sample_id, afterstorage_id)
             if result_key in seen_results:
@@ -178,16 +170,15 @@ class CurabilityService:
                 operator_id=operator_id,
                 afterstorage_id=afterstorage_id,
                 remark=remarks[i],
-                day_1=float(day_1s[i]),
-                temp_day1=self._parse_condition_value(temp_day1s[i]),
-                rh_day1=self._parse_condition_value(rh_day1s[i]),
-                day_7=float(day_7s[i]),
-                temp_day7=self._parse_condition_value(temp_day7s[i]),
-                rh_day7=self._parse_condition_value(rh_day7s[i])
+                day_1=day_1,
+                day_7=day_7,
+                conditions_token=conditions_tokens[i],
             )
 
             results.append(result)
 
+        if not results:
+            raise ValueError("Selecteer minimaal één batch.")
         self.repository.add_results(results)
 
         for result in results:
