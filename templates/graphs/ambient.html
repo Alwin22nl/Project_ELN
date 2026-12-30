@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Temperatuur en luchtvochtigheid - Zettex ELN{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/graphs.css') }}">
+<div class="page-navigation"><a href="{{ url_for('graphs.index') }}" class="back-button">terug naar graphs</a></div>
+<section class="ambient-page">
+    <h1>Temperatuur en luchtvochtigheid</h1>
+    <form method="get" class="ambient-year">
+        <label for="graph-year">Jaar</label>
+        <select id="graph-year" name="year">
+            {% for option in years %}<option value="{{ option }}" {% if option == year %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+        <button type="submit">Bekijken</button>
+    </form>
+    {% if has_permission("graphs.import") %}
+    <div id="ambient-import"
+         data-status-url="{{ url_for('graphs.import_status') }}"
+         data-import-url="{{ url_for('graphs.import_logbook') }}"
+         data-csrf="{{ session['ambient_import_csrf'] }}">
+        <button type="button" id="ambient-import-button" disabled>Logboek importeren</button>
+        <progress id="ambient-import-progress" max="100" value="0" aria-label="Voortgang logboekimport"></progress>
+        <span id="ambient-import-status" role="status" aria-live="polite">Importstatus laden…</span>
+        <noscript>JavaScript is vereist om het logboek handmatig te importeren.</noscript>
+    </div>
+    {% endif %}
+    {% if readings %}
+    <section class="ambient-chart-card">
+        <h2>Temperatuur (°C)</h2>
+        <svg id="temperature-chart" class="ambient-chart" role="img" aria-label="Temperatuur per datum en tijd"></svg>
+    </section>
+    <section class="ambient-chart-card">
+        <h2>Luchtvochtigheid (% RH)</h2>
+        <svg id="humidity-chart" class="ambient-chart" role="img" aria-label="Luchtvochtigheid per datum en tijd"></svg>
+    </section>
+    <details class="ambient-readings">
+        <summary>Meetwaarden bekijken</summary>
+        <table>
+            <thead><tr><th>Datum en tijd</th><th>Temperatuur (°C)</th><th>Luchtvochtigheid (% RH)</th></tr></thead>
+            <tbody>{% for reading in readings %}
+                <tr><td>{{ reading.recorded_at_display }}</td><td>{{ reading.temperature }}</td><td>{{ reading.humidity }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </details>
+    <script id="ambient-readings-data" type="application/json">{{ readings|tojson }}</script>
+    {% else %}
+    <p>Geen metingen gevonden voor {{ year }}.</p>
+    {% endif %}
+</section>
+<script src="{{ url_for('static', filename='js/graphs.js') }}" defer></script>
+{% endblock %}

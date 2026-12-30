@@ -49,6 +49,13 @@ PERMISSION_GROUPS = (
         ),
     },
     {
+        "label": "Grafieken",
+        "permissions": (
+            {"key": "graphs.view", "label": "Grafieken bekijken"},
+            {"key": "graphs.import", "label": "Temperatuur- en vochtigheidslogboek importeren"},
+        ),
+    },
+    {
         "label": "Wijzigingsaanvragen",
         "permissions": (
             {"key": "change_requests.create", "label": "Wijzigingen aanvragen"},
@@ -76,6 +83,8 @@ POST_LOGIN_DESTINATIONS = (
     ("batch_search.page", "batch_search.batch_search"),
     ("batch_search.quick", "batch_search.batch_search"),
     ("test_catalog.view", "tests.tests"),
+    ("graphs.view", "graphs.index"),
+    ("graphs.import", "graphs.index"),
     ("batches.manage", "sample.sample"),
     ("karl_fischer.manage", "sample.mix_batches"),
     ("products.view", "product.products"),

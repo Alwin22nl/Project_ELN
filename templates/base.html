@@ -94,6 +94,15 @@
                     <span>Testen</span>
                 </a>
                 {% endif %}
+                {% if has_permission("graphs.view") %}
+                <a
+                    class="nav-link {% if request.endpoint and request.endpoint.startswith('graphs.') %}active{% endif %}"
+                    href="{{ url_for('graphs.index') }}"
+                >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v16h18M5 16l5-5 4 3 6-8"/></svg>
+                    <span>Graphs</span>
+                </a>
+                {% endif %}
                 {% if has_permission("products.view") or has_permission("products.manage") %}
                 <a
                     class="nav-link {% if request.endpoint == 'product.products' %}active{% endif %}"
@@ -276,7 +285,7 @@
                         aria-haspopup="dialog"
                         aria-controls="releaseNotesDialog"
                     >
-                        v0.11.2
+                        v0.11.3
                     </button>
                 </div>
             </nav>
@@ -378,7 +387,7 @@
             aria-labelledby="releaseNotesTitle"
         >
             <div class="release-notes-header">
-                <h2 id="releaseNotesTitle">Release notes — v0.11.2</h2>
+                <h2 id="releaseNotesTitle">Release notes — v0.11.3</h2>
                 <button
                     type="button"
                     class="release-notes-close"
@@ -388,6 +397,17 @@
                     ×
                 </button>
             </div>
+            <ul>
+                <li>
+                    Graphs now shows yearly temperature and humidity readings,
+                    with a manual logbook import and configurable permissions.
+                </li>
+                <li>
+                    Temperature and humidity logbook readings can now be
+                    imported manually from Excel into the database.
+                </li>
+            </ul>
+            <h3>v0.11.2</h3>
             <ul>
                 <li>
                     The afterstorage placement list now shows each batch's

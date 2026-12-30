@@ -70,6 +70,8 @@ def get_post_login_endpoint(role_name):
 
     role_permissions = permissions_service.get_permissions_for_role(role_name)
     for permission_key, endpoint in POST_LOGIN_DESTINATIONS:
+        if permission_key == "graphs.import" and "graphs.view" not in role_permissions:
+            continue
         if permission_key in role_permissions:
             return endpoint
 

@@ -1,0 +1,31 @@
+.ambient-page {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.ambient-year, #ambient-import {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    flex-wrap: wrap;
+}
+
+.ambient-chart-card, .ambient-readings {
+    padding: 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--app-border);
+    background: var(--app-card);
+}
+
+.ambient-chart {
+    width: 100%;
+    height: auto;
+    min-height: 200px;
+}
+
+.ambient-chart .axis { stroke: currentColor; stroke-width: 1; }
+.ambient-chart .line { fill: none; stroke: var(--app-focus); stroke-width: 2; }
+.ambient-chart text { fill: currentColor; font-size: 13px; }
+.ambient-readings { overflow-x: auto; }
+.ambient-readings table { width: 100%; border-collapse: collapse; }
+.ambient-readings th, .ambient-readings td { padding: .35rem; text-align: left; }

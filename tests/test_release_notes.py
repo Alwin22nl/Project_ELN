@@ -29,15 +29,18 @@ class ReleaseNotesTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="releaseNotesButton"', response.data)
-        self.assertIn(b"v0.11.2", response.data)
+        self.assertIn(b"v0.11.3", response.data)
+        self.assertIn(b"<h3>v0.11.2</h3>", response.data)
         self.assertIn(b"<h3>v0.11.1</h3>", response.data)
         self.assertIn(b"<h3>v0.11.0</h3>", response.data)
         self.assertNotIn(b"v0.10.", response.data)
         self.assertIn(b'<dialog', response.data)
         self.assertIn(
-            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.2',
+            b'id="releaseNotesTitle">Release notes \xe2\x80\x94 v0.11.3',
             response.data
         )
+        self.assertIn(b"Temperature and humidity logbook readings can now be", response.data)
+        self.assertIn(b"Graphs now shows yearly temperature and humidity readings", response.data)
         self.assertIn(b"Curability thickness results are displayed with three", response.data)
         self.assertIn(b"The afterstorage placement list now shows each batch", response.data)
         self.assertIn(b"Test-batch registration defaults to automatic mix-batch", response.data)

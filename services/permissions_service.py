@@ -21,6 +21,8 @@ class PermissionsService:
         unknown_permissions = selected_permissions - PERMISSION_KEYS
         if unknown_permissions:
             raise ValueError("Een of meer geselecteerde rechten zijn onbekend.")
+        if "graphs.import" in selected_permissions and "graphs.view" not in selected_permissions:
+            raise ValueError("Voor logboekimport is ook het recht om grafieken te bekijken vereist.")
 
         self.repository.replace_role_permissions(
             role_name,
